@@ -240,7 +240,7 @@ public class AboutScene extends PixelScene {
 				Window.TITLE_COLOR,
 				null,
 				null,
-				"Shattered Pixel Dungeon uses the following sound samples from _freesound.org_:\n\n" +
+				"Sound samples from _freesound.org_, used by Shattered Pixel Dungeon and Extract Pixel Dungeon.\nEvery one with its link: SOUNDS.md, next to the source.\n\n" +
 
 				"Creative Commons Attribution License:\n" +
 				"_SFX ATTACK SWORD 001.wav_ by _JoelAudio_\n" +
@@ -278,7 +278,6 @@ public class AboutScene extends PixelScene {
 				"_Tablet blister_ by _tosha73_ (edited)\n" +
 				"_jump_land_gravel_sand_ by _Troutpack_ (edited)\n" +
 				"_Searching Drawer_ by _danehager_ (edited)\n" +
-				"_Squeaky Street Sign in Wind_ by _kasparbossers_ (edited)\n" +
 				"_pull_ by _ReneFerreira_ (edited)\n" +
 				"_Plastic toolbox C_ by _Taira Komori_ (edited)\n" +
 				"_Open Vault_ by _Funkelfang_ (edited)\n" +
@@ -288,6 +287,20 @@ public class AboutScene extends PixelScene {
 				"_Steel door opening and closing_ by _Kamix0_ (edited)\n" +
 				"_Spotted alert, synth_ by _packsmithy_ (edited)\n" +
 				"_Stomp_ by _MAJ061785_ (edited)\n" +
+				"_dying female_ by _AmeAngelofSin_ (edited)\n" +
+				"_Woman in Pain 2_ by _silversatyr_ (edited)\n" +
+				"_VideoGameMaleVoice_ by _C.E.Bailey_ (edited)\n" +
+				"_locking and unlocking the door_ by _Tomlija_ (edited)\n" +
+				"_M1911_Outdoor_Echo_ by _MaxWiley_ (edited)\n" +
+				"_Gun reloading, Gun reloading 2_ by _KNO SFX_ (edited)\n" +
+				"_AK-12 sounds 1, 2_ by _MeeMd1c_ (edited)\n" +
+				"_AKM Inserting Loaded Polymer Magazine, AR15 Closing Bolt 1_ by _DrinkingWindGames_ (edited)\n" +
+				"_AK 47 Action Rack 4_ by _dwightsabeast_ (edited)\n" +
+				"_GUNShotg_Winchester 1300 Load Push 01, RAIN_Heavy Rain Outdoor 01_ by _KVV_Audio_ (edited)\n" +
+				"_Insert Magazine into Rifle_ by _Dave_Girtsman_ (edited)\n" +
+				"_distant thunder_ by _csengeri_ (edited)\n" +
+				"_breaking window 004_ by _klankbeeld_ (edited)\n" +
+				"_ak47 chamber round_ by _NoiseCollector_ (edited)\n" +
 				"\n" +
 
 				"Creative Commons Zero License:\n" +
@@ -348,18 +361,6 @@ public class AboutScene extends PixelScene {
 				"_Drawer opening/closing - Ball Bearing rails_ by _leocb_\n" +
 				"_Opening and squeezing out a bottle of hair gel_ by _jvdicke_\n" +
 				"_Hand lotion application_ by _BigHoly_\n" +
-				"_dying female_ by _AmeAngelofSin_\n" +
-				"_Woman in Pain 2_ by _silversatyr_\n" +
-				"_VideoGameMaleVoice_ by _C.E.Bailey_\n" +
-				"_locking and unlocking the door_ by _Tomlija_\n" +
-				"_M1911_Outdoor_Echo_ by _MaxWiley_\n" +
-				"_Gun reloading, Gun reloading 2_ by _KNO SFX_\n" +
-				"_AK-12 sounds 1, 2_ by _MeeMd1c_\n" +
-				"_AKM Inserting Loaded Polymer Magazine, AR15 Closing Bolt 1_ by _DrinkingWindGames_\n" +
-				"_AK 47 Action Rack 4_ by _dwightsabeast_\n" +
-				"_GUNShotg_Winchester 1300 Load Push 01, RAIN_Heavy Rain Outdoor 01_ by _KVV_Audio_\n" +
-				"_Insert Magazine into Rifle_ by _Dave_Girtsman_\n" +
-				"_distant thunder_ by _csengeri_\n" +
 				"\n" +
 
 				"Creative Commons Attribution-NonCommercial License (changed):\n" +
@@ -371,6 +372,7 @@ public class AboutScene extends PixelScene {
 				"_Brick Debris Fall 06_ by _Debsound_\n" +
 				"_clothes on hangers_ by _Luzanne0_\n" +
 				"_finding screw in box_ by _Robinhood76_\n" +
+				"\n" +
 
 				"From _opengameart.org_, Creative Commons Zero License:\n" +
 				"_The Free Firearm Sound Library_ by _Ben Jaszczak, Brian Nelson, Kevin Heras, Matthew Nanney_",

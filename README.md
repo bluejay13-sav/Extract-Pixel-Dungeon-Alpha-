@@ -37,7 +37,7 @@ Android와 iOS 폴더는 원작의 것이며, 이 모드에서는 아직 빌드�
 - [Shattered Pixel Dungeon](https://shatteredpixel.com) © 2014-2026 Evan Debenham
 - [Pixel Dungeon](https://github.com/watabou/pixel-dungeon) © 2012-2015 Oleg Dolya (Watabou)
 
-효과음에는 따로 라이선스가 있습니다(CC0, CC BY, CC BY-NC). 만든 사람들의 이름은 게임의 '소개' 화면과 [AboutScene.java](core/src/main/java/com/shatteredpixel/shatteredpixeldungeon/scenes/AboutScene.java)에 모두 적혀 있습니다. CC BY-NC 소리가 들어 있어 **상업적으로 쓸 수 없습니다.**
+효과음에는 따로 라이선스가 있습니다(CC0, CC BY, CC BY-NC). 녹음마다 만든 사람, 라이선스, 주소, 쓴 곳을 [효과음 출처](SOUNDS.md)에 적었습니다. 이름은 게임의 '소개' 화면에도 나옵니다. CC BY-NC 소리가 들어 있어 **상업적으로 쓸 수 없습니다.**
 
 글꼴은 Neo둥근모와 Galmuri11(SIL Open Font License 1.1)입니다.
 
