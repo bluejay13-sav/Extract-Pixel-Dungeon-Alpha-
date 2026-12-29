@@ -216,13 +216,12 @@ public class ItemSprite extends MovieClip {
 
 	//Extract Pixel Dungeon: someone who fell (LootChest.Kind.BODY) lies there in the last picture of his fall, from his own sheet
 	private boolean body = false;
-	private Image bodyMark = null;
+	private volatile Image bodyMark = null;
 	//the outline round one still to be searched, as round the boxes of the raid map (BayLevel.Mark)
 	private static final int MARK_NEAR = 6;
 	private static final float MARK_FADE = 0.25f;
 
 	private void viewBody( Heap heap ){
-		body = true;
 		if (this.emitter != null) this.emitter.killAndErase();
 		emitter = null;
 		glow( null );
@@ -231,8 +230,10 @@ public class ItemSprite extends MovieClip {
 		flipHorizontal = heap.bodyFlipped;
 		//as high up as those who stand
 		perspectiveRaise = 6 / 16f;
-		bodyMark = RaiderSprite.lyingMark( heap.bodySheet );
-		bodyMark.am = markWanted() ? 1 : 0;
+		Image mark = RaiderSprite.lyingMark( heap.bodySheet );
+		mark.am = markWanted() ? 1 : 0;
+		bodyMark = mark;
+		body = true;
 	}
 
 	private boolean markWanted(){
@@ -370,13 +371,14 @@ public class ItemSprite extends MovieClip {
 
 		super.draw();
 
-		if (body && bodyMark != null && bodyMark.am > 0){
-			bodyMark.x = x - 1;
-			bodyMark.y = y - 1;
-			bodyMark.flipHorizontal = flipHorizontal;
-			bodyMark.frame( bodyMark.frame() );
-			bodyMark.camera = camera();
-			bodyMark.draw();
+		Image mark = bodyMark;
+		if (body && mark != null && mark.am > 0){
+			mark.x = x - 1;
+			mark.y = y - 1;
+			mark.flipHorizontal = flipHorizontal;
+			mark.frame( mark.frame() );
+			mark.camera = camera();
+			mark.draw();
 		}
 
 	}
@@ -389,7 +391,8 @@ public class ItemSprite extends MovieClip {
 		if (body && heap != null){
 			if (heap.bodyFrom > Game.timeTotal) visible = false;
 			float step = Game.elapsed / MARK_FADE;
-			bodyMark.am = markWanted() ? Math.min( 1, bodyMark.am + step ) : Math.max( 0, bodyMark.am - step );
+			Image mark = bodyMark;
+			if (mark != null) mark.am = markWanted() ? Math.min( 1, mark.am + step ) : Math.max( 0, mark.am - step );
 		}
 
 		//Extract Pixel Dungeon: a loot chest's lid goes up and down with the searching
