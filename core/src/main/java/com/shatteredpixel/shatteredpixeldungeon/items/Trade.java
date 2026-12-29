@@ -103,6 +103,7 @@ public class Trade extends Counter {
 		if (item instanceof Bag && !((Bag) item).items.isEmpty()) return Messages.get( Trade.class, "filled" );
 		if (item == Dungeon.hero.belongings.pack) return Messages.get( Trade.class, "worn" );
 		if (Quests.neededNow( item )) return Messages.get( Trade.class, "needed" );
+		if (item instanceof com.shatteredpixel.shatteredpixeldungeon.items.guns.Ammo && Quests.pays( item ) <= 0) return Messages.get( Trade.class, "few", Quests.fewest( (com.shatteredpixel.shatteredpixeldungeon.items.guns.Ammo) item ) );
 		if (item instanceof Pouch || Quests.pays( item ) <= 0) return Messages.get( Trade.class, "worthless" );
 		return null;
 	}

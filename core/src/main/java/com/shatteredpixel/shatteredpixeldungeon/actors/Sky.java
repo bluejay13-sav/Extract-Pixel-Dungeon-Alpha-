@@ -37,6 +37,8 @@ public enum Sky {
 		return first ? DAY : values()[Random.chances( CHANCES )];
 	}
 
+	public static Sky morning(){ return values()[Random.chances( new float[]{ 40, 20, 0, 14, 0 } )]; }
+
 	public static Sky now(){
 		if (forced != null) return forced;
 		com.shatteredpixel.shatteredpixeldungeon.levels.Level l = com.shatteredpixel.shatteredpixeldungeon.Dungeon.level;

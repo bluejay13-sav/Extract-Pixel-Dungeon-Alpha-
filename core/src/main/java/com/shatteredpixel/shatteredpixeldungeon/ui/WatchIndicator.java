@@ -91,7 +91,10 @@ public class WatchIndicator extends Tag {
 		}
 	}
 
-	private static TestGun gun(){
+	//a thumb pulls its button that way (PhoneControls)
+	public static com.watabou.utils.PointF pull = null;
+
+	static TestGun gun(){
 		Hero hero = Dungeon.hero;
 		return hero == null || !hero.isAlive() || Dungeon.level == null || Dungeon.level.noGuns() ? null : hero.belongings.gunInHand();
 	}
@@ -103,7 +106,7 @@ public class WatchIndicator extends Tag {
 
 	@Override
 	public void update() {
-		visible = gun() != null && !GameScene.interfaceHidden();
+		visible = gun() != null && !GameScene.interfaceHidden() && !PhoneControls.on();
 		if (visible){
 			int now = Tactics.watching() ? WATCHES : READY;
 			if (now != color) setColor( color = now );

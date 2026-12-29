@@ -524,6 +524,11 @@ public class Toolbar extends Component {
 	@Override
 	protected void layout() {
 
+		if (PhoneControls.on()){
+			layoutPhone();
+			return;
+		}
+
 		float right = width;
 
 		int quickslotsToShow = 4;
@@ -699,12 +704,57 @@ public class Toolbar extends Component {
 	}
 
 	public void pickup( Item item, int cell ) {
+		if (PhoneControls.bagAt() != null){
+			pickedUp.reset( item, cell, PhoneControls.bagAt().x, PhoneControls.bagAt().y );
+			return;
+		}
 		pickedUp.reset( item,
 			cell,
 			btnInventory.centerX(),
 			btnInventory.centerY());
 	}
 	
+	//---- a phone's buttons (PhoneControls)
+
+	static void waits( boolean on ){
+		if (Dungeon.hero == null || !Dungeon.hero.ready) return;
+		//(the gun stays up while he waits a turn)
+		if (!on && CellSelector.rightHeld() && Dungeon.hero.curAction == null && !Dungeon.hero.resting){
+			Dungeon.hero.rest( false );
+			return;
+		}
+		if (GameScene.cancel()) return;
+		if (instance != null) instance.examining = false;
+		Dungeon.hero.rest( on );
+	}
+
+	static void openBag(){
+		if (Dungeon.hero == null || !Dungeon.hero.ready && Dungeon.hero.isAlive() || GameScene.cancel()) return;
+		if (Dungeon.hero.belongings.pack != null) Sample.INSTANCE.play( Assets.Sounds.OPEN_BAG, 0.6f ); //his own
+		GameScene.show( new WndBag( Dungeon.hero.belongings.backpack ) );
+	}
+
+	private void layoutPhone(){
+		float far = PixelScene.uiCamera.height + 60;
+		com.watabou.utils.RectF insets = Game.platform.getSafeInsets( com.watabou.utils.PlatformSupport.INSET_ALL ).scale( 1f / PixelScene.uiCamera.zoom );
+		btnWait.setPos( 0, far );
+		btnSearch.setPos( 0, far );
+		btnInventory.setPos( 0, far );
+		btnSwap.visible = btnSwap.active = false;
+		btnSwap.setPos( 0, far );
+		QuickSlotButton.lastVisible = PhoneControls.SLOTS;
+		for (int i = 0; i < btnQuick.length; i++){
+			boolean there = i < PhoneControls.SLOTS && !PhoneControls.calm();
+			btnQuick[i].visible = there;
+			btnQuick[i].enable( there && lastEnabled );
+			btnQuick[i].border( 1, 1 );
+			float[] at = PhoneControls.slot( i, insets );
+			if (PhoneControls.up()) btnQuick[i].plain( (int) at[2], (int) at[3] );
+			else btnQuick[i].frame( 208, 0, (int) at[2], (int) at[3] );
+			btnQuick[i].setPos( at[0], there ? at[1] : far );
+		}
+	}
+
 	private static CellSelector.Listener informer = new CellSelector.Listener() {
 		@Override
 		public void onSelect( Integer cell ) {
@@ -736,6 +786,21 @@ public class Toolbar extends Component {
 		public void frame( int x, int y, int width, int height) {
 			base.frame( x, y, width, height );
 
+			this.width = width;
+			this.height = height;
+		}
+
+		//(a phone held upright: as wide as there is room for, in the look of the other buttons)
+		public void plain( int width, int height ){
+			com.watabou.gltextures.SmartTexture tx = com.watabou.gltextures.TextureCache.create( "phone_cell:" + width + "x" + height, width, height );
+			com.badlogic.gdx.graphics.Pixmap p = tx.bitmap;
+			p.setBlending( com.badlogic.gdx.graphics.Pixmap.Blending.None );
+			p.setColor( 0x45494BFF );
+			p.fill();
+			p.setColor( 0x1E2223E0 );
+			p.fillRectangle( 1, 1, width - 2, height - 2 );
+			tx.filter( com.badlogic.gdx.graphics.Texture.TextureFilter.Nearest.getGLEnum(), com.badlogic.gdx.graphics.Texture.TextureFilter.Nearest.getGLEnum() );
+			base.texture( tx );
 			this.width = width;
 			this.height = height;
 		}

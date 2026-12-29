@@ -29,12 +29,16 @@ import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.PixmapPacker;
 import com.badlogic.gdx.graphics.g2d.freetype.FreeTypeFontGenerator;
+import com.badlogic.gdx.utils.Os;
+import com.badlogic.gdx.utils.SharedLibraryLoader;
 import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
 import com.shatteredpixel.shatteredpixeldungeon.scenes.PixelScene;
 import com.watabou.input.ControllerHandler;
 import com.watabou.noosa.Game;
 import com.watabou.utils.PlatformSupport;
 import com.watabou.utils.Point;
+
+import org.lwjgl.glfw.GLFW;
 
 import java.util.HashMap;
 import java.util.regex.Matcher;
@@ -62,6 +66,22 @@ public class DesktopPlatformSupport extends PlatformSupport {
 
 	private static boolean first = true;
 
+	private static final boolean WINDOWS = SharedLibraryLoader.os == Os.Windows;
+	private static boolean covering = false;
+
+	public static boolean covering(){
+		return covering;
+	}
+
+	private static void cover( Graphics.Monitor monitor ){
+		Graphics.DisplayMode mode = Gdx.graphics.getDisplayMode( monitor );
+		long window = ((Lwjgl3Graphics) Gdx.graphics).getWindow().getWindowHandle();
+		covering = true;
+		if (GLFW.glfwGetWindowAttrib( window, GLFW.GLFW_MAXIMIZED ) == GLFW.GLFW_TRUE) GLFW.glfwRestoreWindow( window );
+		Gdx.graphics.setUndecorated( true );
+		GLFW.glfwSetWindowMonitor( window, 0, monitor.virtualX, monitor.virtualY, mode.width, mode.height + 1, GLFW.GLFW_DONT_CARE );
+	}
+
 	@Override
 	public void updateSystemUI() {
 		Gdx.app.postRunnable( new Runnable() {
@@ -85,10 +105,16 @@ public class DesktopPlatformSupport extends PlatformSupport {
 					if (monitors.length <= monitorNum) {
 						monitorNum = 0;
 					}
-					Gdx.graphics.setFullscreenMode(Gdx.graphics.getDisplayMode(monitors[monitorNum]));
+					if (WINDOWS) cover( monitors[monitorNum] );
+					else Gdx.graphics.setFullscreenMode(Gdx.graphics.getDisplayMode(monitors[monitorNum]));
 					SPDSettings.fulLScreenMonitor(monitorNum);
 				} else {
 					Point p = SPDSettings.windowResolution();
+					if (covering){
+						covering = false;
+						Gdx.graphics.setUndecorated( false );
+						SPDSettings.windowMaximized( false );
+					}
 					Gdx.graphics.setWindowedMode( p.x, p.y );
 				}
 				first = false;

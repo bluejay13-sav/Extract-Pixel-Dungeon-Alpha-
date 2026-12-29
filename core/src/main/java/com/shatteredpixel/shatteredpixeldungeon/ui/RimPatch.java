@@ -90,6 +90,18 @@ public class RimPatch extends NinePatch {
 		return t;
 	}
 
+	//the same for words in a window that is read, larger on a phone
+	public static RenderedTextBlock read( Group window, String text, float x, float y, int color ){
+		if (!PhoneControls.on()) return label( window, text, x, y, color );
+		RenderedTextBlock t = PixelScene.renderTextBlock( text, 7 );
+		t.setHightlighting( false );
+		t.hardlight( color );
+		t.setPos( x, y );
+		PixelScene.align( t );
+		window.add( t );
+		return t;
+	}
+
 	public static Image closeSign(){ return sign( 100, 2, 5, 5 ); }
 
 	private static final String SIGNS = "interfaces/signs.png";

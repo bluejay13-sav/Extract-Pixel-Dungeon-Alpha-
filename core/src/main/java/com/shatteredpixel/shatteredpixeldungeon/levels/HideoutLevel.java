@@ -358,7 +358,7 @@ public class HideoutLevel extends Level {
 		hero.sprite.turnTo( hero.pos, cell );
 		if (!leads( cell )){
 			Hideout.Facility f = facilityAt( cell );
-			if (f != null) Game.runOnRenderThread( () -> GameScene.show( new com.shatteredpixel.shatteredpixeldungeon.windows.WndFacility( f ) ) );
+			if (f != null) Game.runOnRenderThread( () -> com.shatteredpixel.shatteredpixeldungeon.windows.WndGuide.before( "facility", () -> GameScene.show( new com.shatteredpixel.shatteredpixeldungeon.windows.WndFacility( f ) ) ) );
 			return;
 		}
 		Game.runOnRenderThread( () -> GameScene.show( new com.shatteredpixel.shatteredpixeldungeon.windows.WndIslandMap( port -> leave( hero, port ) ) ) );

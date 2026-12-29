@@ -69,6 +69,9 @@ import java.io.IOException;
 import java.util.ArrayList;
 
 public class InterlevelScene extends PixelScene {
+
+	@Override
+	protected boolean mayTurn(){ return false; }
 	
 	//slow fade on entering a new region
 	private static final float SLOW_FADE = 1f; //.33 in, 1.33 steady, .33 out, 2 seconds total
@@ -77,6 +80,9 @@ public class InterlevelScene extends PixelScene {
 	//fast fade when ascending, or descending to a floor you've been on
 	private static final float FAST_FADE = 0.50f; //.33 in, .33 steady, .33 out, 1 second total
 	
+	//Extract Pixel Dungeon: the lift between the home and the lobby, the lobby's door: dark already as it begins (Curtain)
+	private static final float SHORT_FADE = 0.15f;
+
 	private static float fadeTime;
 	//Extract Pixel Dungeon: a black screen in place of the loading picture (StreetAfterLevel: put back at the moment he woke up)
 	public static boolean plain = false;
@@ -102,6 +108,7 @@ public class InterlevelScene extends PixelScene {
 	public Image background;
 
 	private RenderedTextBlock loadingText;
+	private RenderedTextBlock placeName;
 
 	private RenderedTextBlock storyMessage;
 	private ShadowBox storyBG;
@@ -124,18 +131,16 @@ public class InterlevelScene extends PixelScene {
 	public void create() {
 		super.create();
 		
-		String loadingAsset;
-		int loadingDepth;
+		int loadingDepth, loadingBranch = 0;
 		fadeTime = NORM_FADE;
 
-		long seed = Dungeon.seed;
 		switch (mode){
 			default:
 				loadingDepth = Dungeon.depth;
 				break;
 			case CONTINUE:
 				loadingDepth = GamesInProgress.check(GamesInProgress.curSlot).depth;
-				seed = GamesInProgress.check(GamesInProgress.curSlot).seed;
+				loadingBranch = GamesInProgress.check(GamesInProgress.curSlot).branch;
 				break;
 			case DESCEND:
 				if (Dungeon.hero == null){
@@ -176,48 +181,11 @@ public class InterlevelScene extends PixelScene {
 			lastRegion = region;
 		}
 
-		int loadingCenter = 400;
-
-		//for portrait users, each run the splashes change what details they focus on
-		Random.pushGenerator(seed+lastRegion);
-			switch (lastRegion){
-				case 1:
-					loadingAsset = Assets.Splashes.SEWERS;
-					switch (Random.Int(2)){
-						case 0: loadingCenter = 180; break; //focus on rats and left side
-						case 1: loadingCenter = 485; break; //focus on center pipe and door
-					}
-					break;
-				case 2:
-					loadingAsset = Assets.Splashes.PRISON;
-					switch (Random.Int(3)){
-						case 0: loadingCenter = 190; break; //focus on left skeleton
-						case 1: loadingCenter = 402; break; //focus on center arch
-					}
-					break;
-				case 3:
-					loadingAsset = Assets.Splashes.CAVES;
-					switch (Random.Int(3)){
-						case 0: loadingCenter = 340; break; //focus on center gnoll groups
-						case 1: loadingCenter = 625; break; //focus on right gnoll
-					}
-					break;
-				case 4:
-					loadingAsset = Assets.Splashes.CITY;
-					switch (Random.Int(3)){
-						case 0: loadingCenter = 275; break; //focus on left bookcases
-						case 1: loadingCenter = 485; break; //focus on center pathway
-					}
-					break;
-				case 5: default:
-					loadingAsset = Assets.Splashes.HALLS;
-					switch (Random.Int(3)){
-						case 0: loadingCenter = 145; break; //focus on left arches
-						case 1: loadingCenter = 400; break; //focus on ripper demon
-					}
-					break;
-			}
-		Random.popGenerator();
+		if (mode != Mode.CONTINUE && !plain){
+			plain = true;
+			fadeTime = SHORT_FADE;
+		}
+		LoadingPicture picture = null;
 		
 		if (DeviceCompat.isDebug()){
 			fadeTime = 0f;
@@ -229,17 +197,8 @@ public class InterlevelScene extends PixelScene {
 		int h = (int)(Camera.main.height - insets.top - insets.bottom);
 
 		//Extract Pixel Dungeon: (not read when it is not shown)
-		background = new Image(plain ? TextureCache.createSolid(0xFF000000) : loadingAsset);
-		background.scale.set(Camera.main.height/background.height);
-
-		if (Camera.main.width >= background.width()){
-			background.x = (Camera.main.width - background.width())/2f;
-		} else {
-			background.x = Camera.main.width/2f - loadingCenter*background.scale.x;
-			background.x = GameMath.gate(Camera.main.width - background.width(), background.x, 0);
-		}
-		background.y = (Camera.main.height - background.height())/2f;
-		PixelScene.align(background);
+		background = plain ? new Image(TextureCache.createSolid(0xFF000000)) : (picture = new LoadingPicture(loadingDepth, loadingBranch));
+		if (picture != null) picture.cover(Camera.main.width, Camera.main.height, defaultZoom);
 		add(background);
 		if (plain) background.visible = false;
 
@@ -276,7 +235,8 @@ public class InterlevelScene extends PixelScene {
 
 		String text = Messages.get(Mode.class, mode.name());
 		
-		loadingText = PixelScene.renderTextBlock( text, 9 );
+		//(room for its three dots)
+		loadingText = PixelScene.renderTextBlock( text + "...", 9 );
 		loadingText.setPos(
 				insets.left + w - loadingText.width() - 12,
 				insets.top + h - loadingText.height() - 6
@@ -284,6 +244,18 @@ public class InterlevelScene extends PixelScene {
 		align(loadingText);
 		add(loadingText);
 		if (plain) loadingText.visible = false;
+
+		//the name of the place; on a phone held upright above the other words
+		if (picture != null && picture.name != null){
+			placeName = PixelScene.renderTextBlock( picture.name, 12 );
+			placeName.setPos(
+					insets.left + 12,
+					PixelScene.landscape() ? loadingText.bottom() - placeName.height() : loadingText.top() - placeName.height() - 6
+			);
+			align(placeName);
+			placeName.alpha(0);
+			add(placeName);
+		}
 
 		if (mode == Mode.DESCEND && lastRegion <= 5 && !DeviceCompat.isDebug()){
 			//Extract Pixel Dungeon: a new game has its own opening (CutsceneScene.opening), not SPD's tale of the dungeon
@@ -510,6 +482,8 @@ public class InterlevelScene extends PixelScene {
 
 		int w = (int)(Camera.main.width - insets.left - insets.right);
 		int h = (int)(Camera.main.height - insets.top - insets.bottom);
+
+		if (placeName != null) placeName.alpha( Math.max( 0, Math.min( 1, phase == Phase.FADE_IN ? fadeTime - (timeLeft-0.333f) : phase == Phase.FADE_OUT ? timeLeft/0.333f : 1 ) ) );
 		
 		switch (phase) {
 		
@@ -590,6 +564,7 @@ public class InterlevelScene extends PixelScene {
 				add( new WndError( errorMsg ) {
 					public void onBackPressed() {
 						super.onBackPressed();
+						plain = false;
 						Game.switchScene( StartScene.class );
 					}
 				} );

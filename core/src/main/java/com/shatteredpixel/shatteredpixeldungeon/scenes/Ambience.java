@@ -27,9 +27,18 @@ public class Ambience {
 
 	//a headset takes some of it away, and at once: he hears that he has put it on (TestHeadset.Kind.around)
 	private static float ears = 1f;
+	private static boolean small = false;
 
 	public static void update(){
 		com.shatteredpixel.shatteredpixeldungeon.items.guns.TestHeadset.Kind on = com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Headset.of( Dungeon.hero );
+		if (small != Sample.speaker()){ //(a phone: earphones put in or taken out)
+			small = !small;
+			for (int i = 0; i < FILES.length; i++) if (players[i] != null){
+				players[i].dispose();
+				players[i] = null;
+				given[i] = 0;
+			}
+		}
 		float left = on == null ? 1f : on.around;
 		ears += (left - ears) * Math.min( 1f, Game.elapsed * 8f );
 		int at = Dungeon.level == null || Dungeon.hero == null ? -1 : Dungeon.hero.pos;
@@ -48,7 +57,7 @@ public class Ambience {
 		for (int i = 0; i < FILES.length; i++){
 			float to = want == null ? 0 : want[i] * want[i], step = Game.elapsed / GLIDE;
 			now[i] = to > now[i] ? Math.min( to, now[i] + step ) : Math.max( to, now[i] - step );
-			play( i, (float) Math.sqrt( now[i] ) * LOUD[i] * setting * Sample.muffle * ears );
+			play( i, (float) Math.sqrt( now[i] ) * LOUD[i] * setting * Sample.muffle * ears * Sample.loudOf( FILES[i] ) );
 		}
 	}
 
@@ -90,7 +99,7 @@ public class Ambience {
 		if (failed[i]) return;
 		try {
 			if (players[i] == null){
-				players[i] = Gdx.audio.newMusic( Gdx.files.internal( FILES[i] ) );
+				players[i] = Gdx.audio.newMusic( Gdx.files.internal( Sample.fileOf( FILES[i] ) ) );
 				if (players[i] == null){
 					failed[i] = true;
 					return;

@@ -493,7 +493,8 @@ public class StatusPane extends Component {
 		int head = HeadWound.left( Dungeon.hero );
 		headHP.scale.x = Math.max( 0, head ) / (float)HeadWound.MAX;
 		if (head != oldHead){
-			headText.text( head + "/" + HeadWound.MAX );
+			//(a phone: larger numbers, and no room for both here)
+			headText.text( !large && PhoneControls.on() ? Integer.toString( head ) : head + "/" + HeadWound.MAX );
 			headText.measure();
 			if (large){
 				headNum.text( headText.text() );

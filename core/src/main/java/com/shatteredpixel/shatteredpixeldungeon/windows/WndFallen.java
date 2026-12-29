@@ -30,7 +30,7 @@ import com.shatteredpixel.shatteredpixeldungeon.ui.RedButton;
 //Extract Pixel Dungeon: the hero died in a raid. What killed them, what was lost, and the way back to the camp
 public class WndFallen extends WndTitledMessage {
 
-	private static final int BTN_HEIGHT = 18;
+	private static final int BTN_HEIGHT = com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.fit( 18, 24 );
 
 	public WndFallen( String text ) {
 		super( Icons.get( Icons.SKULL ), Messages.get( Raid.class, "fallen_title" ), text );
@@ -51,6 +51,7 @@ public class WndFallen extends WndTitledMessage {
 	//the save already holds the camp, so going there is the same as opening that save again
 	public static void toCamp(){
 		InterlevelScene.mode = InterlevelScene.Mode.CONTINUE;
+		InterlevelScene.plain = true;
 		ShatteredPixelDungeon.switchScene( InterlevelScene.class );
 	}
 }

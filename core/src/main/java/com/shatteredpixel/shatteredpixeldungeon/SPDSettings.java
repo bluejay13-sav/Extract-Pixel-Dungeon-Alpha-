@@ -73,7 +73,19 @@ public class SPDSettings extends GameSettings {
 	}
 
 	public static boolean landscape(){
-		return getBoolean(KEY_LANDSCAPE, false);
+		return getBoolean(KEY_LANDSCAPE, true);
+	}
+
+	//Extract Pixel Dungeon: a phone's screen turns with it (0), or stays across (1) or upright (2)
+	public static final String KEY_TURNING = "screen_turning";
+
+	public static void turning( int value ){
+		put( KEY_TURNING, value );
+		((ShatteredPixelDungeon)ShatteredPixelDungeon.instance).updateDisplaySize();
+	}
+
+	public static int turning(){
+		return getInt( KEY_TURNING, 0, 0, 2 );
 	}
 	
 	public static void zoom( int value ) {
@@ -169,7 +181,7 @@ public class SPDSettings extends GameSettings {
 	}
 
 	public static int interfaceSize(){
-		int size = getInt( KEY_UI_SIZE, DeviceCompat.isDesktop() ? 2 : 0 );
+		int size = DeviceCompat.isDesktop() ? getInt( KEY_UI_SIZE, 2 ) : 0;
 		if (size > 0){
 			//force mobile UI if there is not enough space for full UI
 			float wMin = Game.width / PixelScene.MIN_WIDTH_FULL;
@@ -230,11 +242,28 @@ public class SPDSettings extends GameSettings {
 		return getBoolean(KEY_SYSTEMFONT, language() != Languages.KOREAN && Languages.requiresSmoothFont(language()));
 	}
 
+	//the guide windows shown already that come up by themselves (WndGuide.once)
+	public static final String KEY_GUIDES = "guides_told";
+	public static String guidesTold(){ return getString( KEY_GUIDES, "", 400 ); }
+	public static void guidesTold( String all ){ put( KEY_GUIDES, all ); }
+
+	//(a phone) the sight starts on the head of whoever is aimed at, not on his body (CellSelector)
+	public static final String KEY_AIM_HEAD = "aim_head";
+
+	public static boolean aimHead(){
+		return getBoolean( KEY_AIM_HEAD, false );
+	}
+
+	public static void aimHead( boolean value ){
+		put( KEY_AIM_HEAD, value );
+	}
+
 	public static void vibration(boolean value){
 		put(KEY_VIBRATION, value);
 	}
 
 	public static boolean vibration(){
+		if (!DeviceCompat.isDesktop()) return false;
 		return getBoolean(KEY_VIBRATION, true);
 	}
 

@@ -50,7 +50,7 @@ public class WndGear extends WndUseItem {
 			drawn = state();
 		}
 		wide = PixelScene.uiCamera.width >= 262;
-		stage = Math.min( 144, (int)PixelScene.uiCamera.width - 2*MARGIN - 4 - 10 - NUMBERS );
+		stage = Math.min( 144, (int)PixelScene.uiCamera.width - 2*MARGIN - 4 - 10 - numbersWide );
 		w = Math.min( 150, (int)PixelScene.uiCamera.width - 2*MARGIN - 4 );
 		int h = item instanceof Vest ? vest( (Vest) item ) : gun( (TestGun) item );
 
@@ -74,7 +74,7 @@ public class WndGear extends WndUseItem {
 			all.width = chrome.width;
 			all.height = chrome.height;
 		}
-		add( new WndBag.WindowMover( this, 1 - MARGIN, 1 - MARGIN, w + 2*MARGIN - 2 - 14, STRIP, new Runnable() {
+		if (!BagTouch.on()) add( new WndBag.WindowMover( this, 1 - MARGIN, 1 - MARGIN, w + 2*MARGIN - 2 - 14, STRIP, new Runnable() {
 			@Override
 			public void run() {
 				if (WndGear.this.beside != null) savedPlace = getOffset();
@@ -83,8 +83,18 @@ public class WndGear extends WndUseItem {
 	}
 
 	//where it stands beside the bag: where he last put it, or at the left (on an upright screen at the top), off what he carries
+	int chromeWidth(){ return (int) chrome.width; }
+
+	//(a phone held upright) about as high as it gets
+	static final int TALL = 232;
+
 	void settle(){
-		if (savedPlace != null) offset( savedPlace );
+		if (beside != null && beside.upright()){
+			beside.standGun( this );
+			return;
+		}
+		if (BagTouch.on()) offset( 9999, 0 );
+		else if (savedPlace != null) offset( savedPlace );
 		else if (PixelScene.landscape()) offset( -9999, 0 );
 		else offset( 0, -9999 );
 		boundOffsetWithMargin( 2 );
@@ -268,10 +278,10 @@ public class WndGear extends WndUseItem {
 	//---- a gun
 
 	private static final int STAGE_H = 46, NUMBERS = 104, STEP = 13, STEP_WIDE = 12, ASIDE = 20;
-	private final int stage;
+	private final int stage, numbersWide = BagTouch.on() ? 80 : NUMBERS;
 
 	private int gun( TestGun gun ){
-		if (wide) w = stage + 10 + NUMBERS;
+		if (wide) w = stage + 10 + numbersWide;
 		int g = wide ? stage : w;
 		float slot = TOP + 8, from = slot + GearSheet.PLACE_H + 7, bottom = from + STAGE_H + 7;
 		boolean pistol = gun.family() == TestGun.Family.PISTOL;
@@ -288,7 +298,7 @@ public class WndGear extends WndUseItem {
 		row( gun, look, g, bottom, true, new int[]{ GunPart.STOCK, GunPart.PISTOL, GunPart.GRIP, GunPart.DEVICE }, new int[]{ 36, 28, 28, 34 } );
 		add( look );
 
-		float under = bottom + GearSheet.PLACE_H + 11, x = wide ? g + 10 : 0, y = wide ? TOP : under + 2, full = wide ? NUMBERS : w, half = (full - 9) / 2f;
+		float under = bottom + GearSheet.PLACE_H + 11, x = wide ? g + 10 : 0, y = wide ? TOP : under + 2, full = wide ? numbersWide : w, half = (full - 9) / 2f;
 		String[][] stats = gun.stats();
 		float[] shares = gun.statShares();
 		for (int i = 0; i < stats.length; i++){

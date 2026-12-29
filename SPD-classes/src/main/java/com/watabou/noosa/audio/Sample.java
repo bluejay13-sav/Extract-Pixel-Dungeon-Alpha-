@@ -67,11 +67,64 @@ public enum Sample {
 		}
 	}
 
+	private static HashMap<String, Float> small = null; //0: a file of its own
+	private static boolean speaker = false;
+	private static float look = 0;
+	private static final float LOOK = 1.5f;
+
+	//is it a phone's own speaker that gives the sound
+	public static boolean speaker(){
+		if (small == null){
+			small = new HashMap<>();
+			try {
+				com.badlogic.gdx.files.FileHandle list = Gdx.files.internal( "sounds_phone/list.txt" );
+				if (list.exists()) for (String line : list.readString( "UTF-8" ).split( "\r?\n" )){
+					int at = line.indexOf( ' ' );
+					if (at > 0) small.put( "sounds/" + line.substring( 0, at ), line.endsWith( "*" ) ? 0f : Float.parseFloat( line.substring( at + 1 ) ) );
+				}
+			} catch (Exception e){
+				Game.reportException(e);
+			}
+			speaker = !small.isEmpty() && !Game.platform.earphones();
+		}
+		return speaker;
+	}
+
+	public static String fileOf( String asset ){
+		if (!speaker()) return asset;
+		Float loud = small.get( asset );
+		return loud != null && loud == 0 ? "sounds_phone/" + asset.substring( asset.indexOf( '/' ) + 1 ) : asset;
+	}
+
+	public static float loudOf( Object asset ){
+		if (!speaker()) return 1f;
+		Float loud = small.get( asset );
+		return loud == null || loud == 0 ? 1f : loud;
+	}
+
+	//earphones put in or taken out
+	private void listen(){
+		if ((look -= Game.elapsed) > 0) return;
+		look = LOOK;
+		speaker();
+		if (small.isEmpty() || speaker != Game.platform.earphones()) return;
+		speaker = !speaker;
+		synchronized (this){
+			for (Object id : ids.keySet()){
+				Float loud = small.get( id );
+				if (loud != null && loud == 0) synchronized (loadingQueue){
+					if (!loadingQueue.contains( id )) loadingQueue.add( (String) id );
+				}
+			}
+		}
+	}
+
 	public synchronized void load( final String asset){
 		if (asset != null) {
 			try {
-				Sound newSound = Gdx.audio.newSound(Gdx.files.internal(asset));
-				ids.put(asset, newSound);
+				Sound newSound = Gdx.audio.newSound(Gdx.files.internal(fileOf(asset)));
+				Sound old = ids.put(asset, newSound);
+				if (old != null) old.dispose();
 			} catch (Exception e){
 				Game.reportException(e);
 			}
@@ -119,7 +172,7 @@ public enum Sample {
 		float pan = rightVolume - leftVolume;
 		if (mute != null && mute.mutes( id )) return -1;
 		if (enabled && ids.containsKey( id )) {
-			return ids.get(id).play( globalVolume*volume*muffle, pitch*(0.75f + 0.25f*muffle), pan );
+			return ids.get(id).play( globalVolume*volume*muffle*loudOf( id ), pitch*(0.75f + 0.25f*muffle), pan );
 		} else {
 			return -1;
 		}
@@ -165,6 +218,7 @@ public enum Sample {
 	}
 
 	public void update(){
+		listen();
 		synchronized (loadingQueue) {
 			//Extract Pixel Dungeon: as many as fit in 5 ms of a picture, not one: with over 300 sounds the last ones (footsteps) were missing for the first seconds
 			long began = System.nanoTime();

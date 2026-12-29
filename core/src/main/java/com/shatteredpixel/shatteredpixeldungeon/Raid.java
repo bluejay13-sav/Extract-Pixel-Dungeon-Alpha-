@@ -76,6 +76,11 @@ public class Raid {
 	private static com.shatteredpixel.shatteredpixeldungeon.actors.Sky sky = com.shatteredpixel.shatteredpixeldungeon.actors.Sky.DAY;
 	public static com.shatteredpixel.shatteredpixeldungeon.actors.Sky sky(){ return Quests.night() ? com.shatteredpixel.shatteredpixeldungeon.actors.Sky.NIGHT : sky; }
 
+	public static boolean dark(){ return sky() == com.shatteredpixel.shatteredpixeldungeon.actors.Sky.NIGHT || sky() == com.shatteredpixel.shatteredpixeldungeon.actors.Sky.DAWN; }
+	public static void rest(){
+		sky = dark() ? com.shatteredpixel.shatteredpixeldungeon.actors.Sky.morning() : com.shatteredpixel.shatteredpixeldungeon.actors.Sky.NIGHT;
+	}
+
 	private static int escapes = 0;
 	public static int escapes(){ return escapes; }
 

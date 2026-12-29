@@ -904,6 +904,7 @@ public class Tactics {
 		Hero hero = Dungeon.hero;
 		int w = Dungeon.level.width();
 		float dx = 0, dy = 0;
+		if (com.shatteredpixel.shatteredpixeldungeon.ui.WatchIndicator.pull != null) return evenWay( com.shatteredpixel.shatteredpixeldungeon.ui.WatchIndicator.pull.x, com.shatteredpixel.shatteredpixeldungeon.ui.WatchIndicator.pull.y );
 		if (com.watabou.utils.DeviceCompat.isDesktop() && !com.shatteredpixel.shatteredpixeldungeon.ui.WatchIndicator.pointedAt){
 			com.watabou.utils.PointF at = com.watabou.input.PointerEvent.currentHoverPos();
 			com.watabou.utils.PointF p = com.watabou.noosa.Camera.main.screenToCamera( (int) at.x, (int) at.y );

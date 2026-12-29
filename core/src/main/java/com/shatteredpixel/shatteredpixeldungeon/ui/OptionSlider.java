@@ -110,7 +110,7 @@ public abstract class OptionSlider extends Component {
 
 		add(sliderBG = new ColorBlock(1, 1, 0xFF222222));
 		sliderNode = Chrome.get(Chrome.Type.RED_BUTTON);
-		sliderNode.size(4, 7);
+		sliderNode.size(PhoneControls.fit( 4, 9 ), PhoneControls.fit( 7, 11 ));
 
 		pointerArea = new PointerArea(0, 0, 0, 0){
 			boolean pressed = false;
@@ -188,7 +188,8 @@ public abstract class OptionSlider extends Component {
 		);
 
 		sliderNode.x = x + tickDist*(selectedVal-minVal) + 0.5f;
-		sliderNode.y = sliderBG.y-3;
+		sliderNode.y = sliderBG.y-PhoneControls.fit( 3, 5 );
+		if (PhoneControls.on()) sliderNode.x -= 2;
 		PixelScene.align(sliderNode);
 
 		pointerArea.x = x;

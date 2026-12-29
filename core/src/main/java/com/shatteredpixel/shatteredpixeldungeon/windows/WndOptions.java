@@ -32,10 +32,10 @@ import com.watabou.noosa.Image;
 public class WndOptions extends Window {
 
 	protected static final int WIDTH_P = 120;
-	protected static final int WIDTH_L = 170;
+	protected static final int WIDTH_L = com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.fit( 170, 210 );
 
 	protected static final int MARGIN 		= 2;
-	protected static final int BUTTON_HEIGHT	= 18;
+	protected static final int BUTTON_HEIGHT	= com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.fit( 18, 22 );
 
 	public WndOptions(Image icon, String title, String message, String... options) {
 		super();

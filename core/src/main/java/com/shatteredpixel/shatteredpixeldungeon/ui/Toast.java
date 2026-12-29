@@ -62,6 +62,7 @@ public class Toast extends Component {
 			}
 		};
 		close.setSize(close.icon.width(), close.icon.height());
+		if (PhoneControls.on()) close.setSize( 24, 18 );
 		add( close );
 
 		text = PixelScene.renderTextBlock(8);

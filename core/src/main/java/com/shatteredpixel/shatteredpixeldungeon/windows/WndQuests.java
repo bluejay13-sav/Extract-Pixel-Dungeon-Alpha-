@@ -97,17 +97,17 @@ public class WndQuests extends WndPage {
 			y = text( g, s.quest.title(), 5, y, w - 60, main ? 0xF6C27E : RimPatch.TEXT ) + 3;
 			boolean told = false;
 			for (int i = 0; i < s.done.length; i++) if (s.open( i )){
-				y = text( g, line( s, i ), 5, y + 1, w - 10, RimPatch.TEXT ) + 2;
-				y = text( g, s.quest.text( "where" + i ), 5, y, w - 10, RimPatch.LABEL ) + 2;
+				y = text( g, line( s, i ), 5, y + 1, w - 10, RimPatch.TEXT ) + APART;
+				y = text( g, s.quest.text( "where" + i ), 5, y, w - 10, RimPatch.LABEL ) + APART;
 				String h = Quests.hint( s.quest.steps[i] );
-				if (h != null) y = text( g, h, 5, y, w - 10, 0x9FD0FF ) + 1;
+				if (h != null) y = way( g, h, 5, y, w - 10 ) + 1;
 				told = true;
 			}
 			if (!told) y = text( g, Messages.get( this, "back", Quests.nameOf( s.quest.who ) ), 5, y, w - 10, GearSheet.BETTER ) + 1;
 			y += 3;
 			GearSheet.box( in, 0, top, w, y - top, RimPatch.EDGE_DIM, 0xFF16181A );
 			in.add( g );
-			RenderedTextBlock n = RimPatch.label( in, Quests.nameOf( s.quest.who ), 0, 0, DIM );
+			RenderedTextBlock n = RimPatch.read( in, Quests.nameOf( s.quest.who ), 0, 0, DIM );
 			GearSheet.at( n, w - 5 - n.width(), top + 4 );
 			tap( 0, top, w, y - top, () -> {
 				hide();
@@ -141,6 +141,30 @@ public class WndQuests extends WndPage {
 		return t;
 	}
 
+	private static final int APART = com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.fit( 2, 4 );
+
+	private static final String[][] ARROW = {
+			{ "....#....", "...###...", "..#####..", ".#######.", "...###...", "...###...", "...###...", "...###...", "...###..." },
+			{ "..#######", "...######", "....#####", "...######", "..#######", ".#####.##", "#####...#", ".###.....", "..#......" } };
+
+	//the way there: an arrow on the left, the words beside it
+	private float way( com.watabou.noosa.Group g, String words, float x, float y, float w ){
+		if (Quests.way < 0) return text( g, words, x, y, w, 0x9FD0FF );
+		String[] a = ARROW[Quests.way % 2];
+		int turns = Quests.way / 2, n = a.length;
+		float end = text( g, words, x + n + 4, y + 2, w - n - 4, 0x9FD0FF );
+		for (int r = 0; r < n; r++) for (int c = 0; c < n; c++) if (a[r].charAt( c ) == '#'){
+			int cx = c, cy = r;
+			for (int i = 0; i < turns; i++){
+				int was = cx;
+				cx = n - 1 - cy;
+				cy = was;
+			}
+			RimPatch.block( g, x + cx, y + cy, 1, 1, 0xFF9FD0FF );
+		}
+		return Math.max( end, y + n ) + 1;
+	}
+
 	private void quest(){
 		State s = Quests.state( one.id );
 		for (int i = 0; i < one.steps.length; i++){
@@ -149,11 +173,11 @@ public class WndQuests extends WndPage {
 			boolean done = s != null && s.done[i];
 			RimPatch.block( in, 0, y + 1, 4, 4, done ? 0xFF8CC26E : 0xFFB9B49A );
 			if (!done) RimPatch.block( in, 1, y + 2, 2, 2, 0xFF16181A );
-			y = text( in, s == null ? one.text( "step" + i ) : line( s, i ), 8, y, w - 8, done ? DIM : RimPatch.TEXT ) + 2;
+			y = text( in, s == null ? one.text( "step" + i ) : line( s, i ), 8, y, w - 8, done ? DIM : RimPatch.TEXT ) + APART;
 			if (!done){
-				y = text( in, one.text( "where" + i ), 8, y, w - 8, RimPatch.LABEL ) + 2;
+				y = text( in, one.text( "where" + i ), 8, y, w - 8, RimPatch.LABEL ) + APART;
 				String h = Quests.hint( one.steps[i] );
-				if (s != null && h != null) y = text( in, h, 8, y, w - 8, 0x9FD0FF ) + 2;
+				if (s != null && h != null) y = way( in, h, 8, y, w - 8 ) + 2;
 				for (Map.Entry<Object, Integer> e : one.steps[i].takes.entrySet()){
 					int has = Quests.has( e.getKey() );
 					y = text( in, Quests.needed( e.getKey() ) + " " + Math.min( has, 99 ) + "/" + e.getValue(), 8, y, w - 8, has >= e.getValue() ? GearSheet.BETTER : GearSheet.WORSE ) + 1;

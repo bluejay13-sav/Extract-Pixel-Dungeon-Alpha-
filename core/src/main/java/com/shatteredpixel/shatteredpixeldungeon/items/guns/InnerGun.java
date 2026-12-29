@@ -84,6 +84,9 @@ public abstract class InnerGun extends MagGun {
 
 	//the clip when it saves him a turn or more, else loose rounds
 	@Override
+	protected boolean fuller( Hero hero ){ return space() > 0 && Ammo.nearest( hero, mag.ammo() ) != null; }
+
+	@Override
 	protected void reload( Hero hero ) {
 		if (space() <= 0){
 			GLog.i( Messages.get( InnerGun.class, "full" ) );

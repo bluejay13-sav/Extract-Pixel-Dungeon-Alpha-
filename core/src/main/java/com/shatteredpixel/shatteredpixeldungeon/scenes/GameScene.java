@@ -57,7 +57,6 @@ import com.shatteredpixel.shatteredpixeldungeon.items.Heap;
 import com.shatteredpixel.shatteredpixeldungeon.items.Honeypot;
 import com.shatteredpixel.shatteredpixeldungeon.items.Item;
 import com.shatteredpixel.shatteredpixeldungeon.items.artifacts.DriedRose;
-import com.shatteredpixel.shatteredpixeldungeon.items.journal.Guidebook;
 import com.shatteredpixel.shatteredpixeldungeon.items.potions.Potion;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.InventoryScroll;
 import com.shatteredpixel.shatteredpixeldungeon.items.scrolls.ScrollOfTeleportation;
@@ -181,8 +180,12 @@ public class GameScene extends PixelScene {
 
 	private GameLog log;
 	private RaidClock raidClock;
+	private float topIn = 0;
 
 	private static CellSelector cellSelector;
+	private com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls thumbs;
+	//what the thumbs on a phone's buttons work with
+	public static CellSelector thumbs(){ return cellSelector; }
 	
 	private Group terrain;
 	private Group customTiles;
@@ -257,6 +260,9 @@ public class GameScene extends PixelScene {
 		RectF insets = getCommonInsets();
 		//we want to check if large is the same as blocking here
 		float largeInsetTop = Game.platform.getSafeInsets(PlatformSupport.INSET_LRG).scale(1f/defaultZoom).top;
+		//(a phone held upright: nothing beside the camera hole, however small)
+		if (com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.up()) largeInsetTop = Game.platform.getSafeInsets( PlatformSupport.INSET_ALL ).scale( 1f / defaultZoom ).top;
+		topIn = largeInsetTop;
 
 		scene = this;
 
@@ -485,13 +491,24 @@ public class GameScene extends PixelScene {
 			add(blocker);
 		}
 
+		//(on a phone its small numbers one step nearer: all of it a quarter or a third larger, still pixel for pixel)
+		final boolean phone = com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.on();
+		final int usual = defaultZoom;
+		final float nearer = phone ? Math.round( usual * 1.25f ) / (float)usual : 1;
+		if (phone) defaultZoom = Math.round( usual * 1.25f );
 		status = new StatusPane( SPDSettings.interfaceSize() > 0 );
 		status.camera = uiCamera;
+		if (phone){
+			status.camera = new Camera( 0, 0, (int)Math.ceil( Game.width / (float)defaultZoom ), (int)Math.ceil( Game.height / (float)defaultZoom ), defaultZoom );
+			Camera.add( status.camera );
+			heroPaneExtraWidth /= nearer;
+		}
 		StatusPane.heroPaneExtraWidth = heroPaneExtraWidth;
 		StatusPane.hpBarMaxWidth = hpBarMaxWidth;
 		StatusPane.buffBarRowMaxWidths = buffBarRowLimits;
 		StatusPane.buffBarRowAdjusts = buffBarRowAdjusts;
-		status.setRect(insets.left + (uiSize > 0 ? 4 : 0), uiSize > 0 ? uiCamera.height-StatusPane.LARGE_HEIGHT-insets.bottom : screentop, uiCamera.width - insets.left - insets.right, 0 );
+		status.setRect((insets.left + (uiSize > 0 ? 4 : 0)) / nearer, uiSize > 0 ? uiCamera.height-StatusPane.LARGE_HEIGHT-insets.bottom : screentop / nearer, (uiCamera.width - insets.left - insets.right) / nearer, 0 );
+		defaultZoom = usual;
 		add(status);
 
 		if (uiSize < 2 && largeInsetTop != 0) {
@@ -519,7 +536,8 @@ public class GameScene extends PixelScene {
 		//Extract Pixel Dungeon: development readout of turns and real time on the current raid floor (top centre)
 		raidClock = new RaidClock();
 		raidClock.camera = uiCamera;
-		raidClock.setPos( uiCamera.width / 2f, Math.max( 0, screentop ) + 1 );
+		//(upright the health and the menu have the whole of the first row)
+		raidClock.setPos( uiCamera.width / 2f + (com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.up() ? 4 : 0), Math.max( 0, screentop ) + (com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.up() ? 31 : 1) );
 		add( raidClock );
 
 		resume = new ResumeIndicator();
@@ -588,6 +606,11 @@ public class GameScene extends PixelScene {
 			toolbar.setRect( insets.left, uiCamera.height - toolbar.height() - inventory.height() - insets.bottom, uiCamera.width - insets.right, toolbar.height() );
 		} else {
 			toolbar.setRect( insets.left, uiCamera.height - toolbar.height() - insets.bottom, uiCamera.width - insets.right, toolbar.height() );
+		}
+		//Extract Pixel Dungeon: a phone's buttons, over the map and under the windows
+		if (com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.on()){
+			toolbar.setRect( insets.left, uiCamera.height - 29, uiCamera.width - insets.right, 26 );
+			add( thumbs = new com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls( Game.platform.getSafeInsets( PlatformSupport.INSET_ALL ).scale( 1f / uiCamera.zoom ) ) );
 		}
 		//Extract Pixel Dungeon: level with the status box, and as far from the edge of the screen
 		if (uiSize > 0) toolbar.setRect( toolbar.left(), toolbar.top() - 2, toolbar.width() - 3, toolbar.height() );
@@ -793,6 +816,9 @@ public class GameScene extends PixelScene {
 
 		//Extract Pixel Dungeon: back from a raid, how it went
 		if (!(Dungeon.level instanceof CampLevel) || !Raid.returningByGate()) Raid.showReport();
+
+		//(his flat, at the very beginning)
+		if (Dungeon.level instanceof com.shatteredpixel.shatteredpixeldungeon.levels.HomeLevel) com.shatteredpixel.shatteredpixeldungeon.windows.WndGuide.once( "walk" );
 
 		//Tutorial
 		if (SPDSettings.intro()){
@@ -1057,6 +1083,33 @@ public class GameScene extends PixelScene {
 	private boolean tagWatch     = false;
 	private boolean tagLight     = false;
 
+	public static void tells( boolean yes ){
+		if (scene != null && scene.log != null) scene.log.visible = yes;
+	}
+
+	//a phone: the messages between the thumbs' buttons, what he can do where he stands over those of the right thumb, two or three on top of each other
+	private static void layoutPhone( RectF insets ){
+		float l = com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.textLeft();
+		scene.log.setRect( l, com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.textBottom() - 2, com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.textRight() - l, 0 );
+		float bottom = com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.tagsBottom() - 2, pos = bottom, right = uiCamera.width - insets.right;
+		Tag[] tags = { scene.climb, scene.door, scene.gunLight, scene.attack, scene.loot, scene.action, scene.resume };
+		boolean[] there = { scene.tagClimb, scene.tagDoor, scene.tagLight, scene.tagAttack, scene.tagLoot, scene.tagAction, scene.tagResume };
+		boolean first = true;
+		for (int i = 0; i < tags.length; i++){
+			if (!there[i]) continue;
+			//(the menu and the quests are up there)
+			if (pos - Tag.SIZE < scene.topIn + 30){
+				pos = bottom;
+				right -= Tag.SIZE + (first ? insets.right : 0) + 1;
+				first = false;
+			}
+			float w = Tag.SIZE + (first ? insets.right : 0);
+			tags[i].setRect( right + (first ? insets.right : 0) - w, pos - Tag.SIZE, w, Tag.SIZE );
+			tags[i].flip( false );
+			pos = tags[i].top() - 1;
+		}
+	}
+
 	public static void layoutTags() {
 
 		updateTags = false;
@@ -1068,7 +1121,8 @@ public class GameScene extends PixelScene {
 				&& (uiCamera.width < 460 && uiCamera.height < 300)){
 			Camera.main.setCenterOffset(0, Math.min(300-uiCamera.height, 460-uiCamera.width) / Camera.main.zoom);
 		} else {
-			Camera.main.setCenterOffset(0, 0);
+			//(a phone held upright: he stands in the middle of what the buttons leave free)
+			Camera.main.setCenterOffset( 0, com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.raised( scene.topIn ) * uiCamera.zoom / Camera.main.zoom );
 		}
 		//Camera.main.panTo(Dungeon.hero.sprite.center(), 5f);
 
@@ -1094,6 +1148,11 @@ public class GameScene extends PixelScene {
 			} else {
 				scene.log.setRect(insets.left + 4, y, 160 - insets.left, 0);
 			}
+		}
+
+		if (scene.thumbs != null){
+			layoutPhone( insets );
+			return;
 		}
 
 		float pos = scene.toolbar.top();
@@ -1250,7 +1309,7 @@ public class GameScene extends PixelScene {
 				}
 			};
 			prompt.camera = uiCamera;
-			prompt.setPos( (uiCamera.width - prompt.width()) / 2, uiCamera.height - 60 );
+			prompt.setPos( (uiCamera.width - prompt.width()) / 2, thumbs != null ? topIn + (com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.up() ? 44 : 14) : uiCamera.height - 60 );
 
 			if (inventory != null && inventory.visible && prompt.right() > inventory.left() - 10){
 				prompt.setPos(inventory.left() - prompt.width() - 10, prompt.top());
@@ -1364,7 +1423,7 @@ public class GameScene extends PixelScene {
 			return;
 		}
 		if (scene == null) return;
-		for (Gizmo g : new Gizmo[]{ scene.menu, scene.status, scene.boss, scene.log, scene.toolbar, scene.inventory, scene.attack, scene.loot,
+		for (Gizmo g : new Gizmo[]{ scene.menu, scene.status, scene.boss, scene.log, scene.toolbar, scene.thumbs, scene.inventory, scene.attack, scene.loot,
 				scene.action, scene.resume, scene.raidClock }){
 			if (g == null || !g.visible) continue;
 			g.visible = false;
@@ -1464,19 +1523,8 @@ public class GameScene extends PixelScene {
 	}
 
 	public static void flashForDocument( Document doc, String page ){
-		if (scene != null) {
-			if (doc == Document.ADVENTURERS_GUIDE){
-				if (!page.equals(Document.GUIDE_INTRO)) {
-					if (SPDSettings.interfaceSize() == 0) {
-						GLog.p(Messages.get(Guidebook.class, "hint_mobile"));
-					} else {
-						GLog.p(Messages.get(Guidebook.class, "hint_desktop", KeyBindings.getKeyName(KeyBindings.getFirstKeyForAction(SPDAction.JOURNAL, ControllerHandler.isControllerConnected()))));
-					}
-				}
-				Dungeon.hero.sprite.showStatus(CharSprite.POSITIVE, Messages.get(Guidebook.class, "hint_status"));
-			}
-			scene.menu.flashForPage( doc, page );
-		}
+		if (doc == Document.ADVENTURERS_GUIDE) return;
+		if (scene != null) scene.menu.flashForPage( doc, page );
 	}
 
 	public static void endIntro(){
@@ -1795,6 +1843,11 @@ public class GameScene extends PixelScene {
 		return cellSelector == null ? 0 : cellSelector.heldWay();
 	}
 
+	//Extract Pixel Dungeon: something else than going about waits for a cell
+	public static boolean picking(){
+		return cellSelector.listener != null && cellSelector.listener != defaultCellListener;
+	}
+
 	public static boolean cancelCellSelector() {
 		if (cellSelector.listener != null && cellSelector.listener != defaultCellListener) {
 			cellSelector.resetKeyHold();
@@ -1825,12 +1878,23 @@ public class GameScene extends PixelScene {
 
 	//logic for preserving inventory selection windows on scene reset (e.g. via auto-rotate)
 	private static WndBag.ItemSelector savedSelector;
+	//Extract Pixel Dungeon: the bag, with the box or the vest open beside it
+	private static boolean savedBag = false;
+
+	//(turned over, all of this is made anew: not in the middle of something, and of the windows only the bag's come back)
+	@Override
+	protected boolean mayTurn(){
+		if (Dungeon.hero == null || !Dungeon.hero.isAlive() || !Dungeon.hero.ready || interfaceHidden() || InputHold.on() || picking() || CellSelector.rightHeld() || RecoilAim.gunUp()
+				|| com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.held()) return false;
+		return !showingWindow() || WndBag.mayTurn();
+	}
 
 	@Override
 	public synchronized void saveWindows() {
 		if (members == null) return;
 
 		super.saveWindows();
+		savedBag = WndBag.stands();
 		if (scene != null && scene.inventory != null && scene.inventory.getSelector() != null){
 			savedSelector = scene.inventory.getSelector();
 		} else {
@@ -1857,7 +1921,8 @@ public class GameScene extends PixelScene {
 				addToFront(new WndBag(Dungeon.hero.belongings.backpack, savedSelector));
 			}
 			savedSelector = null;
-		}
+		} else if (savedBag) WndBag.again();
+		savedBag = false;
 	}
 
 	public static boolean cancel() {
@@ -1878,6 +1943,7 @@ public class GameScene extends PixelScene {
 	
 	//how much of the bottom of the screen the buttons cover (screen pixels)
 	public static float coveredBelow(){
+		if (scene != null && scene.thumbs != null && com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.up()) return scene.toolbar.visible ? com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.covered() * uiCamera.zoom : 0;
 		return scene == null || scene.toolbar == null || !scene.toolbar.visible ? 0 : (uiCamera.height - scene.toolbar.top()) * uiCamera.zoom;
 	}
 

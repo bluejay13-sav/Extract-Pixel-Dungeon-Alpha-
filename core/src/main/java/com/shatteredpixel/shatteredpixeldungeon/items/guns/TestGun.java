@@ -912,10 +912,12 @@ public abstract class TestGun extends Item {
 			int cx = Math.round( px ), cy = Math.round( py );
 			if (cx < 0 || cy < 0 || cx >= w || cy >= h) break;
 			int c = cx + w * cy;
-			if (l.losBlocking[c] && c != from && com.shatteredpixel.shatteredpixeldungeon.actors.buffs.AtWindow.at( c ) == null && !com.shatteredpixel.shatteredpixeldungeon.actors.buffs.AtWindow.clears( from, sentTo, c )){
+			if (l.losBlocking[c] && c != from && (com.shatteredpixel.shatteredpixeldungeon.actors.buffs.AtWindow.at( c ) == null || com.shatteredpixel.shatteredpixeldungeon.actors.buffs.AtWindow.blocks( from, c )) && !com.shatteredpixel.shatteredpixeldungeon.actors.buffs.AtWindow.clears( from, sentTo, c )){
 				boolean beside = Dungeon.level.adjacent( c, from ) || (shooter != null && Dungeon.level.adjacent( c, shooter.pos ));
 				if (wallStops( c, px - cx, py - cy, beside ? COVER_GRAZE : GRAZE )){
 					last = c;
+					//(someone at the window over this very wall, whom it does not reach: it ends in the wall next to him, for whoever is in the cell it ends in is hit)
+					if (Actor.findChar( c ) != null) last = wallBy( c );
 					break;
 				}
 				continue;
@@ -935,6 +937,8 @@ public abstract class TestGun extends Item {
 			if (c == last) continue;
 			Char ch = Actor.findChar( c );
 			last = c;
+			//(through a pane of the ground floor, below whoever stands at the window over it)
+			if (ch != null && com.shatteredpixel.shatteredpixeldungeon.actors.buffs.AtWindow.at( c ) != null && com.shatteredpixel.shatteredpixeldungeon.actors.buffs.AtWindow.blocks( from, c )) continue;
 			if (ch != null && ch != shooter && c != from){
 				//how well it goes into him, by how far before or past him the point it was sent at is (bodyHit);
 				// sent too far past him, it goes over his head and on
@@ -950,6 +954,15 @@ public abstract class TestGun extends Item {
 			return cover;
 		}
 		return last;
+	}
+
+	private static int wallBy( int c ){
+		Level l = Dungeon.level;
+		for (int far = 1; far <= 6; far++) for (int n : com.watabou.utils.PathFinder.NEIGHBOURS8){
+			int to = c + n * far;
+			if (to >= 0 && to < l.length() && l.losBlocking[to] && Actor.findChar( to ) == null) return to;
+		}
+		return c;
 	}
 
 	private static final float COVER_WIDE = 0.4f;

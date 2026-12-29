@@ -87,7 +87,7 @@ public class RaidClock extends Component {
 		text.setPos( x - text.width() / 2f, y );
 		PixelScene.align( text );
 		//(on a narrow screen it ends before the quests' button: MenuPane)
-		left.setPos( Math.min( x - left.width() / 2f, camera == null ? x : camera.width - 42 - left.width() ), DeviceCompat.isDebug() ? text.bottom() + 2 : y + 1 );
+		left.setPos( Math.min( x - left.width() / 2f, camera == null ? x : camera.width - (PhoneControls.on() ? 74 : 42) - left.width() ), DeviceCompat.isDebug() ? text.bottom() + 2 : y + 1 );
 		PixelScene.align( left );
 		if (tap == null) return;
 		tap.setRect( text.left() - 4, text.top() - 3, text.width() + 8, text.height() + 8 );

@@ -184,6 +184,11 @@ public class MenuPane extends Component {
 		btnMenu.setPos( x + WIDTH - btnMenu.width(), y );
 
 		btnJournal.setPos( btnMenu.left() - btnJournal.width() + 2, y );
+		if (PhoneControls.on()){
+			bg.visible = version.visible = versionOverflowBG.visible = false;
+			btnMenu.setPos( x + WIDTH - btnMenu.width() - 3, y + 4 );
+			btnJournal.setPos( btnMenu.left() - btnJournal.width() - 3, y + 4 );
+		}
 
 		depthIcon.x = btnJournal.left() - 7 + (7 - depthIcon.width())/2f - 0.1f;
 		depthIcon.y = y+8;
@@ -211,7 +216,7 @@ public class MenuPane extends Component {
 
 		if (quests()) depthIcon.visible = depthText.visible = depthButton.visible = depthButton.active = false;
 
-		danger.setPos( x + WIDTH - danger.width(), y + bg.height + 1 );
+		danger.setPos( x + WIDTH - danger.width(), y + (PhoneControls.on() ? 4 + TALL + 4 : bg.height + 1) );
 		danger.setSize( camera.width - danger.width(), danger.height());
 	}
 
@@ -236,8 +241,27 @@ public class MenuPane extends Component {
 		return Dungeon.level instanceof com.shatteredpixel.shatteredpixeldungeon.levels.HideoutLevel || Dungeon.level instanceof com.shatteredpixel.shatteredpixeldungeon.levels.BayLevel;
 	}
 
+	private static final int TALL = 22, WIDE = 26;
+
+	private static com.watabou.noosa.ColorBlock[] frame( com.watabou.noosa.Group g ){
+		com.watabou.noosa.ColorBlock edge = new com.watabou.noosa.ColorBlock( 1, 1, 0xFF45494B ), face = new com.watabou.noosa.ColorBlock( 1, 1, 0xE01E2223 );
+		g.add( edge );
+		g.add( face );
+		return new com.watabou.noosa.ColorBlock[]{ edge, face };
+	}
+
+	private static void lay( com.watabou.noosa.ColorBlock[] f, float x, float y, float w, float h ){
+		f[0].x = x;
+		f[0].y = y;
+		f[0].size( w, h );
+		f[1].x = x + 1;
+		f[1].y = y + 1;
+		f[1].size( w - 2, h - 2 );
+	}
+
 	private static class JournalButton extends Button {
 
+		private com.watabou.noosa.ColorBlock[] frame;
 		private NinePatch bg;
 		private com.shatteredpixel.shatteredpixeldungeon.ui.RenderedTextBlock label;
 		private Image journalIcon;
@@ -251,6 +275,10 @@ public class MenuPane extends Component {
 
 			width = bg.width + 4;
 			height = bg.height + 10;
+			if (frame != null){
+				width = label == null ? WIDE : (float) Math.ceil( label.width() ) + 12;
+				height = TALL;
+			}
 		}
 
 		@Override
@@ -264,9 +292,10 @@ public class MenuPane extends Component {
 
 			bg = new NinePatch( Assets.Interfaces.MENU_BTN, 2, 2, 13, 11, 3 );
 			bg.size( 13, 11 );
-			add( bg );
+			if (PhoneControls.on()) frame = frame( this );
+			else add( bg );
 			if (quests()){
-				label = PixelScene.renderTextBlock( Messages.get( com.shatteredpixel.shatteredpixeldungeon.windows.WndQuests.class, "button" ), 5 );
+				label = PixelScene.renderTextBlock( Messages.get( com.shatteredpixel.shatteredpixeldungeon.windows.WndQuests.class, "button" ), frame != null ? 7 : 5 );
 				label.hardlight( 0xE8E2D2 );
 				bg.size( (float) Math.ceil( label.width() ) + 5, 11 );
 				add( label );
@@ -286,6 +315,12 @@ public class MenuPane extends Component {
 
 			bg.x = x + 2;
 			bg.y = y + 8;
+			if (frame != null){
+				lay( frame, x, y, width, height );
+				bg.x = x;
+				bg.y = y;
+				bg.size( width, height );
+			}
 
 			journalIcon.x = bg.x + (bg.width() - journalIcon.width())/2f;
 			journalIcon.y = bg.y + (bg.height() - journalIcon.height())/2f;
@@ -395,12 +430,17 @@ public class MenuPane extends Component {
 	private static class MenuButton extends Button {
 
 		private Image image;
+		private com.watabou.noosa.ColorBlock[] frame, bars;
 
 		public MenuButton() {
 			super();
 
 			width = image.width + 4;
 			height = image.height + 10;
+			if (frame != null){
+				width = WIDE;
+				height = TALL;
+			}
 		}
 
 		@Override
@@ -408,7 +448,11 @@ public class MenuPane extends Component {
 			super.createChildren();
 
 			image = new Image( Assets.Interfaces.MENU_BTN, 17, 2, 12, 11 );
-			add( image );
+			if (PhoneControls.on()){
+				frame = frame( this );
+				bars = new com.watabou.noosa.ColorBlock[3];
+				for (int i = 0; i < 3; i++) add( bars[i] = new com.watabou.noosa.ColorBlock( 12, 2, 0xFFE8E2D2 ) );
+			} else add( image );
 		}
 
 		@Override
@@ -417,6 +461,12 @@ public class MenuPane extends Component {
 
 			image.x = x + 2;
 			image.y = y + 8;
+			if (frame == null) return;
+			lay( frame, x, y, width, height );
+			for (int i = 0; i < 3; i++){
+				bars[i].x = x + (width - 12) / 2f;
+				bars[i].y = y + 6 + i * 4;
+			}
 		}
 
 		@Override

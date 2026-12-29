@@ -72,6 +72,7 @@ public class WndPackView extends Window implements GridPane {
 	private static Point savedCounterOffset, savedStoreOffset;
 
 	final WndBag main;
+	BagTouch.Tabs tabs;
 	public final GridContainer bag;
 	//a box standing on the map (a loot chest or the storage), not a backpack
 	private final boolean isChest;
@@ -117,7 +118,7 @@ public class WndPackView extends Window implements GridPane {
 		final int buttons = deal != null ? 14 + GearSheet.FLAT_H : vest == null ? 0 : 3 + GearSheet.FLAT_H;
 		int spare = 0;
 		if (vest != null){
-			spare = (int)PixelScene.uiCamera.height - chrome.marginVer() - WndBag.TITLE_HEIGHT - buttons - spanHeight( shownRows ) - 2;
+			spare = (main.upright() ? main.tall( bag ) : (int)PixelScene.uiCamera.height - chrome.marginVer()) - WndBag.TITLE_HEIGHT - buttons - spanHeight( shownRows ) - 2;
 			for (int y = 0; y < shownRows; y++) spare -= bag.gapAbove( y );
 		}
 		sides = vest != null && vest.kind().carrier() && spare >= SIDES ? SIDES : 0;
@@ -128,18 +129,24 @@ public class WndPackView extends Window implements GridPane {
 		blocker.active = false;
 
 		int rows = shownRows;
-		int fit = (PixelScene.uiCamera.height - SCREEN_SPARE) / (slotHeight + WndBag.SLOT_MARGIN);
+		int fit = (PixelScene.uiCamera.height - (BagTouch.on() ? 30 : SCREEN_SPARE)) / (slotHeight + WndBag.SLOT_MARGIN);
 		if (isCounter) rows = Math.min( rows, Math.max( 3, (int)(PixelScene.uiCamera.height - chrome.marginVer() - WndBag.TITLE_HEIGHT - buttons - 6) / (slotHeight + WndBag.SLOT_MARGIN) ) );
 		else if (rows > MIN_ROWS && vest == null) rows = Math.min( rows, Math.max( MIN_ROWS, fit ) );
-		viewHeight = rows == shownRows ? gridHeight() : spanHeight( rows );
-		int w = Math.max( gridWidth() + (maxScroll() > 0 ? BAR_GAP + BAR_WIDTH : 0), 60 );
-		int h = gridTop + viewHeight + buttons;
+		//(on a phone as tall as what he carries beside it)
+		final int tall = BagTouch.on() ? main.tall( bag ) : 0;
+		if (tall > 0 && (vest == null || main.upright())) viewHeight = Math.min( gridHeight(), Math.max( tall - gridTop - buttons, spanHeight( main.upright() ? 2 : 3 ) ) );
+		else viewHeight = rows == shownRows ? gridHeight() : spanHeight( rows );
+		int most = Math.max( gridWidth() + (maxScroll() > 0 ? BAR_GAP + BAR_WIDTH : 0), vest != null && BagTouch.on() ? 100 : 60 );
+		//(upright as wide as what he carries, the cells in the middle, and no higher than they are)
+		final int w = main.upright() ? Math.max( most, main.chromeWidth() - chrome.marginHor() ) : most;
+		middle = main.upright() ? (w - (maxScroll() > 0 ? BAR_GAP + BAR_WIDTH : 0) - gridWidth()) / 2 : 0;
+		int h = Math.max( main.upright() ? 0 : tall, gridTop + viewHeight + buttons );
 		resize( w, h );
 
 		//the whole window swallows presses that hit nothing else, so they never reach what is behind it
 		add( new PointerArea( chrome.x, chrome.y, chrome.width, chrome.height ) );
 		//dragging the title bar moves the window
-		add( new WndBag.WindowMover( this, 0, 0, w, WndBag.TITLE_HEIGHT, new Runnable() {
+		if (!BagTouch.on()) add( new WndBag.WindowMover( this, 0, 0, w, WndBag.TITLE_HEIGHT, new Runnable() {
 			@Override
 			public void run() {
 				if (isCounter)    savedCounterOffset = getOffset();
@@ -151,7 +158,8 @@ public class WndPackView extends Window implements GridPane {
 		} ) );
 
 		RimPatch.titleStrip( this, 0, w );
-		WndBag.placeTitleName( this, Messages.titleCase( bag.containerName() ), 0, w - (vest != null && !head ? 30 : 10) );
+		if (BagTouch.on()) add( tabs = new BagTouch.Tabs( main, 0, w, main.deals() ? isCounter ? BagTouch.BOX : BagTouch.PACK : 0 ) );
+		else WndBag.placeTitleName( this, Messages.titleCase( bag.containerName() ), 0, w - (vest != null && !head ? 30 : 10) );
 		if (head){
 			GearSheet.box( this, 0, WndBag.TITLE_HEIGHT, 40, HEAD - 3, GearSheet.STAGE_EDGE, GearSheet.STAGE );
 			GearSheet.middle( this, vest.wornIcon(), 0, WndBag.TITLE_HEIGHT, 40, HEAD - 3 );
@@ -160,7 +168,7 @@ public class WndPackView extends Window implements GridPane {
 			for (String[] s : vest.sheetLines()){
 				RenderedTextBlock t = RimPatch.label( this, s[0], 44, y += 11, RimPatch.LABEL );
 				t.maxWidth( w - 44 );
-				RimPatch.label( this, s[1], 44, y = t.bottom() + 1, RimPatch.TEXT );
+				RimPatch.label( this, s[1], 44, y = t.bottom() + (vest.sheetLines().length < 3 ? 3 : 1), RimPatch.TEXT );
 			}
 		}
 		if (deal != null){
@@ -186,7 +194,7 @@ public class WndPackView extends Window implements GridPane {
 			add( b );
 		}
 		//no room for the picture: what it is is reached from here
-		if (vest != null && !head){
+		if (vest != null && !head && !BagTouch.on()){
 			final RenderedTextBlock about = RimPatch.label( this, Messages.get( WndPackView.class, "about" ), 0, 0, RimPatch.LABEL );
 			about.setPos( w - 12 - about.width(), -3 + (12 - about.height()) / 2f );
 			PixelScene.align( about );
@@ -197,12 +205,12 @@ public class WndPackView extends Window implements GridPane {
 				}
 			} );
 		}
-		WndBag.placeClose( this, w );
+		if (!main.deals() || !isCounter) WndBag.placeClose( this, w );
 
 		//the cells are drawn through their own camera, which shows the part of the grid scrolled to. A point of the
 		// grid has the same coordinates as in this window, plus what is scrolled (see toGrid)
 		grid = new Group();
-		grid.camera = new Camera( 0, 0, gridWidth(), viewHeight, camera.zoom );
+		grid.camera = new Camera( 0, 0, middle + gridWidth() + (middle > 0 ? 1 : 0), viewHeight, camera.zoom );
 		Camera.add( grid.camera );
 		add( grid );
 
@@ -283,7 +291,9 @@ public class WndPackView extends Window implements GridPane {
 
 		//to the right of the anchor window, unless the player moved this kind of window somewhere before
 		Point saved = isCounter ? savedCounterOffset : byCounter ? savedStoreOffset : isStorage ? savedStorageOffset : isChest ? savedChestOffset : savedPackOffset;
-		if (saved != null){
+		if (BagTouch.on()){
+			//(WndBag.showTab)
+		} else if (saved != null){
 			offset( saved );
 		} else {
 			offset( anchor.x + (anchorWidth + (int)chrome.width) / 2 + 2, anchor.y );
@@ -355,6 +365,14 @@ public class WndPackView extends Window implements GridPane {
 		InventorySlot slot = new InventorySlot( item ){
 			@Override
 			protected void onClick() {
+				if (BagTouch.on() && (item == null || !item.hidden())){
+					main.tapped( item, WndPackView.this, this, item == null || isCounter || WndBag.boxOf( item ) == null ? null : () -> {
+						if (bag instanceof LootChest) ((LootChest) bag).openPack( item );
+						WndBag.openPack = WndBag.openPack == item ? null : WndBag.boxOf( item );
+						if (WndBag.openPack != null) WndBag.tab = BagTouch.PACK;
+					} );
+					return;
+				}
 				if (item != null && item.hidden()){
 					if (bag instanceof LootChest && Dungeon.hero.resumeSearch( (LootChest) bag )) return;
 					if (WndBag.openChest instanceof LootChest && ((LootChest) WndBag.openChest).packIs( bag ) && Dungeon.hero.resumeSearch( (LootChest) WndBag.openChest )) return;
@@ -417,6 +435,30 @@ public class WndPackView extends Window implements GridPane {
 		return bag.packCols() * (slotWidth + WndBag.SLOT_MARGIN) - WndBag.SLOT_MARGIN + BAR_GAP + BAR_WIDTH;
 	}
 
+	//(a phone held upright) how high all of it would be, without its title
+	static int needs( GridContainer bag ){
+		Vest vest = bag instanceof Vest ? (Vest) bag : null;
+		int rows = vest != null ? vest.shownRows() : bag.packRows(), h = rows * (WndBag.GRID_SLOT + WndBag.SLOT_MARGIN) + 2;
+		for (int y = 0; y < rows; y++) h += bag.gapAbove( y );
+		if (vest != null) h += HEAD + (vest.kind().carrier() ? SIDES : 0) + 3 + GearSheet.FLAT_H;
+		else if (bag instanceof OpenBox && ((OpenBox) bag).action() != null) h += 14 + GearSheet.FLAT_H;
+		return h;
+	}
+
+	//(a phone) its corner at this point of the screen
+	void standAt( float x, float y ){
+		offset( getOffset().x + Math.round( (x - camera.x) / camera.zoom ), getOffset().y + Math.round( (y - camera.y) / camera.zoom ) );
+	}
+
+	//(a phone: a finger draws the cells along)
+	void scrollBy( float by ){
+		scroll = scrollGoal = GameMath.gate( 0, scroll + by, maxScroll() );
+	}
+
+	void runOn( float by ){
+		scrollGoal = GameMath.gate( 0, scroll + by, maxScroll() );
+	}
+
 	int chromeWidth(){
 		return (int)chrome.width;
 	}
@@ -440,7 +482,8 @@ public class WndPackView extends Window implements GridPane {
 
 	//(framed places: a pixel of air round them for the frames)
 	private int rim(){ return bag.places() == null ? 0 : 1; }
-	int cellLeft( int cx ){ return rim() + cx * (slotWidth + WndBag.SLOT_MARGIN); }
+	private int middle = 0;
+	int cellLeft( int cx ){ return middle + rim() + cx * (slotWidth + WndBag.SLOT_MARGIN); }
 	public int cellLeft( int cx, int cy ){ return cellLeft( cx ) + Math.round( bag.rowShift( cy ) * (slotWidth + WndBag.SLOT_MARGIN) ); }
 	public int cellTop( int cy ){
 		int gaps = 0;
@@ -468,7 +511,7 @@ public class WndPackView extends Window implements GridPane {
 
 	//is the point (this window's coordinates) over the grid?
 	boolean overGrid( PointF p ){
-		return p.x >= -WndBag.SLOT_MARGIN && p.x < gridWidth() + WndBag.SLOT_MARGIN
+		return p.x >= middle - WndBag.SLOT_MARGIN && p.x < middle + gridWidth() + WndBag.SLOT_MARGIN
 				&& p.y >= gridTop - WndBag.SLOT_MARGIN && p.y < gridTop + viewHeight + WndBag.SLOT_MARGIN;
 	}
 
@@ -479,14 +522,14 @@ public class WndPackView extends Window implements GridPane {
 
 	//is the point (this window's coordinates) anywhere on the window?
 	boolean overWindow( PointF p ){
-		return p.x >= chrome.x && p.x < chrome.x + chrome.width && p.y >= chrome.y && p.y < chrome.y + chrome.height;
+		return visible && p.x >= chrome.x && p.x < chrome.x + chrome.width && p.y >= chrome.y && p.y < chrome.y + chrome.height;
 	}
 
 	//--- scrolling, for a box with more rows than the screen has room for ---
 
 	private static final int SCREEN_SPARE = 66; //of the screen's height, left free around the grid: frame, title, toolbar
 	private static final int MIN_ROWS  = 6;
-	private static final int BAR_GAP   = 2, BAR_WIDTH = 5;
+	private static final int BAR_GAP   = BagTouch.on() ? 0 : 2, BAR_WIDTH = BagTouch.on() ? 4 : 5;
 	private static final int WHEEL_ROWS = 2;    //per notch of the wheel
 	private static final int EDGE = 9;          //an item held this near the top or bottom scrolls the grid...
 	private static final float EDGE_SPEED = 130; //...by this many pixels a second
@@ -500,7 +543,7 @@ public class WndPackView extends Window implements GridPane {
 	private static GridContainer lastScrolled;
 	private static float lastScroll;
 
-	private int maxScroll(){
+	int maxScroll(){
 		return Math.max( 0, gridHeight() - viewHeight );
 	}
 
@@ -662,7 +705,8 @@ public class WndPackView extends Window implements GridPane {
 	//closing: WndBag sees that nothing is open here any more and hides this window
 	@Override
 	public void onBackPressed() {
-		if (isChest) WndBag.openChest = null;
+		if (isChest && BagTouch.on()) main.onBackPressed();
+		else if (isChest) WndBag.openChest = null;
 		else         WndBag.openPack = null;
 	}
 }

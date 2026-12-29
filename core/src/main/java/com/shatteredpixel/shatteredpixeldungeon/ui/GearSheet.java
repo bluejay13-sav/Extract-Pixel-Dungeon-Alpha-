@@ -198,7 +198,7 @@ public class GearSheet {
 			this.does = does;
 			add( edge = new ColorBlock( 1, 1, main ? 0xFFB9B49A : RimPatch.EDGE ) );
 			add( in = new ColorBlock( 1, 1, main ? 0xFF454C4B : 0xFF1A1C1D ) );
-			text = PixelScene.renderTextBlock( words, main ? 7 : 6 );
+			text = PixelScene.renderTextBlock( words, PhoneControls.on() ? main ? 8 : 7 : main ? 7 : 6 );
 			text.setHightlighting( false );
 			text.hardlight( main ? RimPatch.BRIGHT : RimPatch.TEXT );
 			add( text );
@@ -232,10 +232,18 @@ public class GearSheet {
 		protected void onClick() {
 			does.run();
 		}
+
+		//(there, but nothing to be pressed yet)
+		public void enable( boolean yes ){
+			active = yes;
+			edge.color( yes ? 0xB9B49A : RimPatch.EDGE_DIM );
+			in.color( yes ? 0x454C4B : 0x1A1C1D );
+			text.hardlight( yes ? RimPatch.BRIGHT : 0x6F7577 );
+		}
 	}
 
 	//a row of them, FLAT_H high: the first one that matters (or null), the others at the right, as wide as their words
-	public static final int FLAT_H = 17;
+	public static final int FLAT_H = PhoneControls.fit( 17, 22 );
 	public static void row( Group g, Flat main, java.util.List<Flat> rest, float x, float y, float w ){
 		float right = x + w;
 		for (int i = rest.size() - 1; i >= 0; i--){

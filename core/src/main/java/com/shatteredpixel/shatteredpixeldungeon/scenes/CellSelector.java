@@ -99,6 +99,194 @@ public class CellSelector extends ScrollArea {
 		return rightHeld != null;
 	}
 
+	//---- a phone (ui.PhoneControls): the thumb on the aim button is the held right button, with a cursor nobody sees. It starts on the nearest one he sees; a finger dragged over the
+	// map moves it as far as it goes itself, a tap puts it there; the thumb on the fire button is the left one
+
+	private PointerEvent steers = null, shot = null;
+	private final PointF steered = new PointF();
+	private boolean slid = false;
+
+	private boolean byTap = false;
+
+	public void raise(){ raise( null ); }
+
+	public void raise( Mob at ){
+		boolean up = rightHeld != null;
+		up( at );
+		if (!up && rightHeld != null) byTap = at != null;
+	}
+
+	private void up( Mob who ){
+		if (rightHeld != null || GameScene.interfaceBlockingHero() || Dungeon.hero == null || Dungeon.hero.sprite == null) return;
+		if (listener instanceof GrenadeAim) GameScene.cancelCellSelector();
+		on = who != null ? who : AimView.nearest( Dungeon.hero.pos % Dungeon.level.width(), Dungeon.hero.pos / Dungeon.level.width() );
+		auto = true;
+		fresh = true;
+		PointF at = on == null ? AimView.ahead() : partOf( on );
+		onAt.set( at );
+		Point p = camera.cameraToScreen( at.x, at.y );
+		rightHeld = new PointerEvent( p.x, p.y, 91, PointerEvent.Type.DOWN, PointerEvent.RIGHT );
+		RecoilAim.letGo();
+		if (listener instanceof RecoilAim) ((RecoilAim) listener).sight( p.x, p.y, false );
+		else RecoilAim.rightAim( p.x, p.y, false );
+		view.again();
+		view.keep( at );
+	}
+
+	public void lower(){
+		if (rightHeld == null) return;
+		rightHeld = null;
+		queuedShot = null;
+		on = null;
+		RecoilAim.letGo();
+		//a burst still going finishes; otherwise the gun comes down at once
+		if (listener instanceof RecoilAim && !((RecoilAim) listener).busy() || listener instanceof GrenadeAim && !((GrenadeAim) listener).busy()) GameScene.ready();
+		if (Dungeon.hero != null && Dungeon.hero.sprite != null) view.back( camera );
+	}
+
+	private com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob on = null;
+	//the finger has not put it anywhere itself: it takes hold of whoever comes in sight
+	private boolean auto = false;
+	private boolean fresh = false;
+	private final PointF onAt = new PointF();
+	private PointF onGoal = null;
+	private String onFor = "";
+
+	private static PointF partOf( com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob mob ){
+		PointF c = DungeonTilemap.tileCenterToWorld( mob.pos );
+		return com.shatteredpixel.shatteredpixeldungeon.SPDSettings.aimHead() ? new PointF( c.x, c.y - RecoilAim.headUp() * DungeonTilemap.SIZE ) : c;
+	}
+
+	public com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob heldOn(){ return on; }
+
+	private void holdOn( RecoilAim r ){
+		if (!r.sightingUp() || steers != null) return;
+		if (on != null && (!on.isAlive() || on.sprite == null || !com.shatteredpixel.shatteredpixeldungeon.actors.Eyes.spots( on ))){
+			//(down: on to the next one)
+			auto |= !on.isAlive();
+			on = null;
+		}
+		if (on == null){
+			if (!auto || Dungeon.hero.sprite.isMoving) return;
+			PointF at = Camera.main.screenToCamera( (int) rightHeld.current.x, (int) rightHeld.current.y );
+			on = AimView.nearest( at.x / DungeonTilemap.SIZE - 0.5f, at.y / DungeonTilemap.SIZE - 0.5f );
+			if (on == null) return;
+			onAt.set( at );
+		}
+		boolean head = com.shatteredpixel.shatteredpixeldungeon.SPDSettings.aimHead();
+		String now = Dungeon.hero.pos + " " + on.pos + " " + on.id() + head + com.shatteredpixel.shatteredpixeldungeon.actors.Actor.now();
+		if (onGoal == null || fresh || !now.equals( onFor )){
+			onFor = now;
+			onGoal = r.open( on, head );
+		}
+		float k = fresh ? 1 : Math.min( 1f, Game.elapsed * 14f );
+		fresh = false;
+		onAt.offset( (onGoal.x - onAt.x) * k, (onGoal.y - onAt.y) * k );
+		view.keep( onAt.clone() );
+	}
+
+	//the sight has been put here: on someone? tap: a finger covers more than it points at
+	private boolean take( boolean tap ){
+		auto = false;
+		com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob was = on, best = null;
+		on = null;
+		PointF at = Camera.main.screenToCamera( (int) rightHeld.current.x, (int) rightHeld.current.y );
+		float x = at.x / DungeonTilemap.SIZE - 0.5f, y = at.y / DungeonTilemap.SIZE - 0.5f, least = 1f;
+		boolean head = false;
+		int w = Dungeon.level.width();
+		for (com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob mob : Dungeon.level.mobs.toArray( new com.shatteredpixel.shatteredpixeldungeon.actors.mobs.Mob[0] )){
+			if (mob.alignment != Char.Alignment.ENEMY || !mob.isAlive() || mob.sprite == null || !com.shatteredpixel.shatteredpixeldungeon.actors.Eyes.spots( mob )) continue;
+			float dx = x - mob.pos % w, dy = y - mob.pos / w, h = (float) Math.hypot( dx, dy + RecoilAim.headUp() ) / (tap ? 0.6f : 0.4f), b = (float) Math.hypot( dx, dy ) / (tap ? 0.8f : 0.5f);
+			if (Math.min( h, b ) >= least) continue;
+			least = Math.min( h, b );
+			best = mob;
+			head = h < b;
+		}
+		if (best == null) return false;
+		on = best;
+		onAt.set( at );
+		onGoal = null;
+		//(a tap on someone else only means him; one more on him changes over between his head and his body: too small a thing to be hit with a finger)
+		if (!tap) com.shatteredpixel.shatteredpixeldungeon.SPDSettings.aimHead( head );
+		else if (was == best) com.shatteredpixel.shatteredpixeldungeon.SPDSettings.aimHead( !com.shatteredpixel.shatteredpixeldungeon.SPDSettings.aimHead() );
+		return true;
+	}
+
+	public void trigger( boolean down ){
+		if (down){
+			//(with the gun down it does nothing: a shot is always one he has aimed)
+			if (rightHeld == null) return;
+			shot = new PointerEvent( (int) rightHeld.current.x, (int) rightHeld.current.y, 92, PointerEvent.Type.DOWN, PointerEvent.LEFT );
+			PointerAim held = aim();
+			boolean firing = listener instanceof RecoilAim && ((RecoilAim) listener).busy();
+			if ((held == null || !enabled || !held.press( -1, shot )) && !firing){
+				queuedShot = shot;
+				queuedFor = 0;
+			}
+		} else if (shot != null){
+			PointerEvent s = shot.up();
+			shot = null;
+			if (listener instanceof RecoilAim && ((RecoilAim) listener).holding()) ((RecoilAim) listener).release( s );
+		}
+	}
+
+	//the thumb on the fire button moves: down with the recoil while it fires (k times as far), otherwise it moves the sight as a finger on the map does
+	public void steer( float dx, float dy, float k ){
+		if (shot != null && listener instanceof RecoilAim && ((RecoilAim) listener).holding()){
+			shot.current.offset( dx * k, dy * k );
+			((RecoilAim) listener).drag( shot );
+		} else if (rightHeld != null && on == null) nudge( dx, dy );
+	}
+
+	//(a slow finger is a careful one: the sight goes less far than it)
+	private float speed = 0;
+
+	private void nudge( float dx, float dy ){
+		speed += ((float) Math.hypot( dx, dy ) / Game.density / Math.max( Game.elapsed, 0.004f ) - speed) * 0.35f;
+		//(the view goes along (AimView), as far again as this)
+		float k = 0.3f + 0.8f * GameMath.gate( 0, (speed - 25) / 300f, 1 );
+		dx *= k;
+		dy *= k;
+		on = null;
+		auto = false;
+		view.keep( null );
+		rightHeld.current.set( GameMath.gate( 1, rightHeld.current.x + dx, Game.width - 1 ), GameMath.gate( 1, rightHeld.current.y + dy, Game.height - 1 ) );
+	}
+
+	//a finger on the map with the gun up. false: none of its business
+	private boolean steering( PointerEvent event ){
+		if (steers == null || event != steers) return false;
+		float dx = event.current.x - steered.x, dy = event.current.y - steered.y;
+		if (!slid && Math.hypot( dx, dy ) < SLIDE * Game.density) return true;
+		steered.set( event.current );
+		if (!slid){
+			//(what it took to tell a slide from a tap is not part of it: the sight does not leap)
+			slid = true;
+			speed = 0;
+			return true;
+		}
+		if (rightHeld != null) nudge( dx, dy );
+		return true;
+	}
+
+	private static final float SLIDE = 7f, LONG = 0.45f;
+	//how long a finger has lain still on the map: held, it tells what is there (the mouse's right click)
+	private float still = 0;
+
+	private void lie(){
+		if (curEvent == null || another != null || dragging || aimTook || rightHeld != null || steers != null || aim() != null || !enabled || GameScene.interfaceBlockingHero()
+				|| PointF.distance( curEvent.current, curEvent.start == curEvent.current ? wentDown : curEvent.start ) > dragThreshold){
+			still = 0;
+			return;
+		}
+		if ((still += Game.elapsed) < LONG) return;
+		still = 0;
+		aimTook = true;
+		GameScene.examineCell( ((DungeonTilemap)target).screenToTile( (int)curEvent.current.x, (int)curEvent.current.y, true ) );
+	}
+
+	private final PointF wentDown = new PointF();
+
 	public static PointF rightAt(){
 		return rightHeld == null ? null : new PointF( rightHeld.current.x, rightHeld.current.y );
 	}
@@ -134,6 +322,7 @@ public class CellSelector extends ScrollArea {
 
 	//while the right button is held: the sight stays under the cursor, every frame (the view may be moving)
 	private void nudgeSight(){
+		if (com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.on()) lie();
 		if (com.shatteredpixel.shatteredpixeldungeon.windows.WndBag.openChest != null){
 			boolean up = listener instanceof RecoilAim && !((RecoilAim) listener).busy() || listener instanceof GrenadeAim && !((GrenadeAim) listener).busy();
 			if (rightHeld != null || up){
@@ -160,7 +349,10 @@ public class CellSelector extends ScrollArea {
 		if (!(listener instanceof RecoilAim)) return;
 		//the gun is up: the view leans that far from him, wherever he is (his steps would pull it back onto him)
 		RecoilAim r = (RecoilAim) listener;
-		if (Dungeon.hero != null && Dungeon.hero.sprite != null) view.update( camera, r, rightHeld );
+		if (Dungeon.hero != null && Dungeon.hero.sprite != null){
+			if (com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.on()) holdOn( r );
+			view.update( camera, r, rightHeld );
+		}
 		r.follow( rightHeld.current.x, rightHeld.current.y );
 		//a left click kept from while he could not shoot: fired now that he can (a still-held one goes on as a burst)
 		if (queuedShot != null){
@@ -170,6 +362,20 @@ public class CellSelector extends ScrollArea {
 				if (r.press( -1, q ) && q.type != PointerEvent.Type.DOWN) r.release( q );
 			}
 		}
+	}
+
+	//a phone: the enemy under the finger as it went down, or null
+	private Mob pressedOn = null;
+
+	private Mob mobAt( PointF screen ){
+		PointF p = Camera.main.screenToCamera( (int) screen.x, (int) screen.y );
+		int cell = ((DungeonTilemap)target).screenToTile( (int) screen.x, (int) screen.y, true );
+		for (Mob mob : Dungeon.level.mobs.toArray( new Mob[0] )){
+			if (mob.sprite == null || mob.alignment != Char.Alignment.ENEMY || !com.shatteredpixel.shatteredpixeldungeon.actors.Eyes.spots( mob )) continue;
+			PointF c = DungeonTilemap.tileCenterToWorld( mob.pos );
+			if (mob.pos == cell || mob.sprite.overlapsPoint( p.x, p.y ) && Math.abs( p.x - c.x ) <= 12 && Math.abs( p.y - c.y ) <= 12) return mob;
+		}
+		return null;
 	}
 
 	@Override
@@ -199,6 +405,11 @@ public class CellSelector extends ScrollArea {
 				}
 			}
 
+			//(whom the finger went down on: the view goes along with his steps meanwhile)
+			Mob meant = pressedOn;
+			pressedOn = null;
+			if (meant != null && com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.aimAt( meant )) return;
+
 			//then mobs
 			for (Char mob : Dungeon.level.mobs.toArray(new Mob[0])){
 				if (mob.sprite != null && mob.sprite.overlapsPoint( p.x, p.y )){
@@ -221,10 +432,7 @@ public class CellSelector extends ScrollArea {
 				}
 			}
 			
-			select( ((DungeonTilemap)target).screenToTile(
-				(int) event.current.x,
-				(int) event.current.y,
-					true ), event.button );
+			select( ((DungeonTilemap)target).screenToTile( (int) event.current.x, (int) event.current.y, true ), event.button );
 		}
 	}
 
@@ -279,6 +487,16 @@ public class CellSelector extends ScrollArea {
 	
 	@Override
 	protected void onPointerDown( PointerEvent event ) {
+		wentDown.set( event.current );
+		still = 0;
+		pressedOn = com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.on() && rightHeld == null && Dungeon.hero != null ? mobAt( event.current ) : null;
+		if (com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.on() && rightHeld != null && event == curEvent && another == null){
+			steers = event;
+			steered.set( event.current );
+			slid = false;
+			aimTook = true;
+			return;
+		}
 		if (rightHeld != null && event.button != PointerEvent.RIGHT && event == curEvent && another == null){
 			PointerAim held = aim();
 			int cell = ((DungeonTilemap)target).screenToTile( (int)event.current.x, (int)event.current.y, true );
@@ -328,6 +546,35 @@ public class CellSelector extends ScrollArea {
 
 	@Override
 	protected void onPointerUp( PointerEvent event ) {
+		if (event == steers){
+			steering( event );
+			steers = null;
+			aimTook = event.type == PointerEvent.Type.UP;
+			//only tapped: the sight goes there
+			if (!slid && rightHeld != null && event.type == PointerEvent.Type.UP){
+				view.keep( null );
+				view.again();
+				PointF was = rightHeld.current.clone();
+				Mob him = on;
+				rightHeld.current.set( event.current );
+				boolean taken = take( true );
+				//(the view leans that way: the sight stays on the place that was tapped, not under where the finger was)
+				if (!taken) view.keep( Camera.main.screenToCamera( (int) event.current.x, (int) event.current.y ) );
+				if (!taken && byTap){
+					if (listener instanceof RecoilAim && ((RecoilAim) listener).busy()){
+						//(his shots are still going off: nothing changes)
+						rightHeld.current.set( was );
+						on = him;
+						auto = true;
+					} else {
+						//(on to onClick: he goes there, or does what there is to do)
+						com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.down();
+						aimTook = false;
+					}
+				}
+			} else if (slid && rightHeld != null) take( false );
+			return;
+		}
 		if (spent != null){
 			boolean its = spent == event;
 			spent = null;
@@ -338,6 +585,11 @@ public class CellSelector extends ScrollArea {
 		}
 		PointerAim aim = aim();
 		if (aim != null && aim.holding() && event.button != PointerEvent.RIGHT){
+			//(the window lost the focus with the button down: nothing is fired or thrown)
+			if (event.type == PointerEvent.Type.CANCEL){
+				GameScene.cancel();
+				return;
+			}
 			aim.release( event );
 			aimTook = true;
 			return;
@@ -364,6 +616,7 @@ public class CellSelector extends ScrollArea {
 	@Override
 	protected void onDrag( PointerEvent event ) {
 
+		if (steering( event )) return;
 		if (spent != null && spent == event) return;
 		PointerAim aim = aim();
 		if (aim != null && aim.holding()){
@@ -445,6 +698,8 @@ public class CellSelector extends ScrollArea {
 					return true;
 				}
 				
+				boolean held = action != SPDAction.NONE && (heldAction1 == action || heldAction2 == action || heldAction3 == action);
+
 				if (heldAction1 != SPDAction.NONE && heldAction1 == action) {
 					heldAction1 = SPDAction.NONE;
 					if (heldAction2 != SPDAction.NONE){
@@ -467,7 +722,7 @@ public class CellSelector extends ScrollArea {
 
 				//move from the action immediately if it was being delayed
 				// and another key wasn't recently released
-				if (heldDelay > 0f && !delayingForRelease){
+				if (held && heldDelay > 0f && !delayingForRelease){
 					heldDelay = 0f;
 					moveFromActions(action, heldAction1, heldAction2);
 				}

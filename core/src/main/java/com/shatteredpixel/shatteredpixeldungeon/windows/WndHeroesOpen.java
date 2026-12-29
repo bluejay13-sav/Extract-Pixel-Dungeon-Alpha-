@@ -30,7 +30,8 @@ import com.watabou.noosa.Image;
 
 public class WndHeroesOpen extends Window {
 
-	private static final int WIDTH = 150, GAP = 5, SCALE = 2;
+	private final int WIDTH = com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.wide( 150, 190 );
+	private static final int GAP = 5, SCALE = 2;
 
 	public WndHeroesOpen(){
 		super();
@@ -58,7 +59,7 @@ public class WndHeroesOpen extends Window {
 			below = job.bottom();
 		}
 
-		RenderedTextBlock text = PixelScene.renderTextBlock( Messages.get( this, "text" ), 6 );
+		RenderedTextBlock text = PixelScene.renderTextBlock( Messages.get( this, "text" ), com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.fit( 6, 7 ) );
 		text.maxWidth( WIDTH );
 		text.setPos( (WIDTH - text.width()) / 2f, below + GAP + 1 );
 		PixelScene.align( text );
@@ -70,7 +71,7 @@ public class WndHeroesOpen extends Window {
 				hide();
 			}
 		};
-		ok.setRect( 0, text.bottom() + GAP, WIDTH, 16 );
+		ok.setRect( 0, text.bottom() + GAP, WIDTH, com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.fit( 16, 23 ) );
 		add( ok );
 		resize( WIDTH, (int) ok.bottom() );
 	}

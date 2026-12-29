@@ -29,6 +29,8 @@ import android.content.UriPermission;
 import android.content.pm.ActivityInfo;
 import android.database.Cursor;
 import android.graphics.Rect;
+import android.media.AudioDeviceInfo;
+import android.media.AudioManager;
 import android.net.ConnectivityManager;
 import android.net.Uri;
 import android.os.Build;
@@ -59,11 +61,22 @@ import java.util.regex.Pattern;
 public class AndroidPlatformSupport extends PlatformSupport {
 	
 	public void updateDisplaySize(){
-		AndroidLauncher.instance.setRequestedOrientation( SPDSettings.landscape() ?
-				ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE :
-				ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED );
+		int way = SPDSettings.turning();
+		AndroidLauncher.instance.setRequestedOrientation( way == 1 ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE :
+				way == 2 ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT : ActivityInfo.SCREEN_ORIENTATION_SENSOR );
 
 		ShatteredPixelDungeon.seamlessResetScene();
+	}
+
+	@Override
+	public void mayTurn( final boolean yes ){
+		if (SPDSettings.turning() != 0) return;
+		AndroidLauncher.instance.runOnUiThread( new Runnable() {
+			@Override
+			public void run() {
+				AndroidLauncher.instance.setRequestedOrientation( yes ? ActivityInfo.SCREEN_ORIENTATION_SENSOR : ActivityInfo.SCREEN_ORIENTATION_LOCKED );
+			}
+		} );
 	}
 
 	public boolean supportsFullScreen(){
@@ -201,6 +214,32 @@ public class AndroidPlatformSupport extends PlatformSupport {
 		return !((ConnectivityManager) AndroidLauncher.instance.getSystemService(Context.CONNECTIVITY_SERVICE)).isActiveNetworkMetered();
 	}
 
+	//Extract Pixel Dungeon (Sample.speaker)
+	@Override
+	public boolean earphones() {
+		try {
+			AudioManager audio = (AudioManager) AndroidLauncher.instance.getSystemService( Context.AUDIO_SERVICE );
+			for (AudioDeviceInfo to : audio.getDevices( AudioManager.GET_DEVICES_OUTPUTS )){
+				switch (to.getType()){
+					case AudioDeviceInfo.TYPE_WIRED_HEADSET:
+					case AudioDeviceInfo.TYPE_WIRED_HEADPHONES:
+					case AudioDeviceInfo.TYPE_BLUETOOTH_A2DP:
+					case AudioDeviceInfo.TYPE_USB_HEADSET:
+					case AudioDeviceInfo.TYPE_USB_DEVICE:
+					case AudioDeviceInfo.TYPE_HDMI:
+					case AudioDeviceInfo.TYPE_LINE_ANALOG:
+					case 23: //a hearing aid
+					case 26: //a headset by Bluetooth LE
+					case 27: //a speaker by Bluetooth LE
+						return true;
+				}
+			}
+		} catch (Exception e){
+			Game.reportException( e );
+		}
+		return false;
+	}
+
 	@Override
 	public boolean supportsVibration() {
 		return true; //always true on Android
@@ -277,7 +316,6 @@ public class AndroidPlatformSupport extends PlatformSupport {
 						if (resultCode == Activity.RESULT_OK && data != null){
 							Uri uri = data.getData();
 
-							//this lets us retain permissions until user changes the folder or app is uninstalled
 							((AndroidApplication)Gdx.app).getContentResolver().takePersistableUriPermission(uri,
 									(Intent.FLAG_GRANT_READ_URI_PERMISSION
 											| Intent.FLAG_GRANT_WRITE_URI_PERMISSION));
@@ -293,7 +331,6 @@ public class AndroidPlatformSupport extends PlatformSupport {
 			((AndroidApplication)Gdx.app).addAndroidEventListener(listener);
 		}
 
-		//we launch the activity flow here, which shows a folder creator/selector UI to the user.
 		((AndroidApplication)Gdx.app).startActivityForResult(intent, FOLDER_CODE);
 	}
 

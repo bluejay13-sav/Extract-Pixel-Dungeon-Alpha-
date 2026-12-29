@@ -33,7 +33,7 @@ import java.util.ArrayList;
 
 public class WndUseItem extends WndInfoItem {
 
-	private static final float BUTTON_HEIGHT	= 16;
+	private static final float BUTTON_HEIGHT	= com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.fit( 16, 21 );
 	
 	private static final float GAP	= 2;
 

@@ -33,6 +33,9 @@ import java.util.ArrayList;
 
 public class CutsceneScene extends PixelScene {
 
+	@Override
+	protected boolean mayTurn(){ return false; }
+
 	private static final float FADE = 0.8f;
 	private static final float NEXT_LINE = 1.3f;
 	private static final float WAIT = 0.4f;

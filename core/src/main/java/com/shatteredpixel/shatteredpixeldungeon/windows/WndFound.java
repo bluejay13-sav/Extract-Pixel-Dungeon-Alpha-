@@ -48,7 +48,7 @@ public class WndFound extends Window {
 			add( v );
 			y += v.high() + 5;
 		}
-		RenderedTextBlock s = PixelScene.renderTextBlock( 6 );
+		RenderedTextBlock s = PixelScene.renderTextBlock( com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.fit( 6, 7 ) );
 		s.setHightlighting( false );
 		s.text( text, w );
 		s.hardlight( RimPatch.TEXT );

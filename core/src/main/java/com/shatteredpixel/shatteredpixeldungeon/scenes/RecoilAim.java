@@ -79,6 +79,35 @@ public class RecoilAim extends PointerAim {
 	private static final float HEAD_UP = 9 / 16f, HEAD_R = 3.5f / 16f;
 	//a round in the head takes from the head's own health (HeadWound), not the body's
 
+	static float headUp(){ return HEAD_UP; }
+
+	//(a phone, CellSelector.holdOn) where on him a round goes in: his head or his body, beside the corner or past the wall that hides a part of him; the other of the two if this one is all hidden. A point of the world
+	PointF open( Char ch, boolean head ){
+		int w = Dungeon.level.width(), was = target, from = Tactics.shotFrom( Dungeon.hero.pos, ch.pos );
+		float x = ch.pos % w, y = ch.pos / w;
+		PointF best = null;
+		target = ch.pos;
+		for (int part = 0; part < 2 && best == null; part++){
+			boolean up = head == (part == 0);
+			for (float d : up ? new float[]{ 0, .1f, -.1f, .19f, -.19f } : new float[]{ 0, .2f, -.2f, .34f, -.34f, .42f, -.42f }){
+				if (goesIn( from, x + d, up ? y - HEAD_UP : y, up )){
+					best = new PointF( x + d, up ? y - HEAD_UP : y );
+					break;
+				}
+			}
+		}
+		target = was;
+		if (best == null) best = new PointF( x, head ? y - HEAD_UP : y );
+		return new PointF( (best.x + 0.5f) * DungeonTilemap.SIZE, (best.y + 0.5f) * DungeonTilemap.SIZE );
+	}
+
+	private boolean goesIn( int from, float x, float y, boolean up ){
+		int w = Dungeon.level.width();
+		boolean lean = (up ? leanHit( from, target % w, target / w ) : leanHit( from, x, y )) > 0;
+		if (!lean && (up ? TestGun.fly( from, target, Dungeon.hero ) : TestGun.fly( from, x, y, Dungeon.hero )) != target) return false;
+		return walled( from, x, y, target, lean ) < 1;
+	}
+
 	//is a point (in cells) on the head of whoever stands in `cell`; enemies shooting at the hero use it too
 	public static boolean onHead( float x, float y, int cell ){
 		int w = Dungeon.level.width();
@@ -356,6 +385,8 @@ public class RecoilAim extends PointerAim {
 
 	@Override
 	public String prompt() {
+		//(a phone's buttons say it)
+		if (com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.on() && CellSelector.rightHeld()) return null;
 		return Messages.get( TestGun.class, "prompt" );
 	}
 
@@ -523,6 +554,7 @@ public class RecoilAim extends PointerAim {
 		Hero hero = Dungeon.hero;
 		per = gun.pellets();
 		int count = marks.size() * per;
+		if (marks.size() > 1) com.shatteredpixel.shatteredpixeldungeon.windows.WndGuide.once( "recoil" );
 		landing = new int[count];
 		ends = new PointF[count];
 		sent = new PointF[count];
@@ -770,6 +802,11 @@ public class RecoilAim extends PointerAim {
 	//a round sent there would only go in low or high: less damage (TestGun.bodyHit)
 	private static final int PART = 0xFFC8E050;
 
+	private static float jump( float t, float round ){
+		float whole = (float) Math.floor( t / round ), k = 1 - Math.min( 1, (t - whole * round) / (0.55f * round) );
+		return whole + 1 - k * k;
+	}
+
 	private class Overlay extends Dots {
 
 		@Override
@@ -794,8 +831,9 @@ public class RecoilAim extends PointerAim {
 				//the muzzle climbs: climb cells over each round's time
 				float dt = Game.elapsed;
 				float up = gun.verticalRecoil() * com.shatteredpixel.shatteredpixeldungeon.actors.hero.Strength.climb();
-				sx += ux * up / gun.roundTime() * dt;
-				sy += uy * up / gun.roundTime() * dt;
+				float part = com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.on() ? jump( held + dt, gun.roundTime() ) - jump( held, gun.roundTime() ) : dt / gun.roundTime();
+				sx += ux * up * part;
+				sy += uy * up * part;
 				if (flinch){
 					//the shaking hand: the sight is pushed by how much the wobble changed this frame
 					float t0 = shook;

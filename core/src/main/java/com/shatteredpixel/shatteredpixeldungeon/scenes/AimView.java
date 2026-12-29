@@ -122,6 +122,52 @@ class AimView {
 		set = held = false;
 	}
 
+	//---- a phone: the sight starts on someone, wherever he is, and stays on him while the view goes there
+
+	private PointF kept = null;
+	private static final float KEEP_SPEED = 9f, SIDE = 3f * S, TOP = 2.5f * S, BOTTOM = 2.5f * S;
+
+	void keep( PointF at ){
+		if (at == null && kept != null) set = false;
+		kept = at;
+	}
+
+	//the nearest one he sees to this point (cells), or null
+	static Mob nearest( float x, float y ){
+		Mob best = null;
+		float bd = Float.MAX_VALUE;
+		int w = Dungeon.level.width();
+		for (Mob mob : Dungeon.level.mobs.toArray( new Mob[0] )){
+			if (mob.alignment != Char.Alignment.ENEMY || !mob.isAlive() || mob.sprite == null || !com.shatteredpixel.shatteredpixeldungeon.actors.Eyes.spots( mob )) continue;
+			float d = (float) Math.hypot( mob.pos % w - x, mob.pos / w - y );
+			if (d >= bd) continue;
+			bd = d;
+			best = mob;
+		}
+		return best;
+	}
+
+	//a few cells the way he faces
+	static PointF ahead(){
+		com.shatteredpixel.shatteredpixeldungeon.actors.hero.Hero hero = Dungeon.hero;
+		int f = Tactics.facing();
+		if (f == 0) f = hero.sprite.flipHorizontal ? -1 : 1;
+		PointF p = DungeonTilemap.tileCenterToWorld( hero.pos ), q = DungeonTilemap.tileCenterToWorld( hero.pos + f );
+		return new PointF( p.x + (q.x - p.x) * 4, p.y + (q.y - p.y) * 4 );
+	}
+
+	//the view goes only as far as it takes to have him well in the picture. true: it is there
+	private boolean goTo( Camera cam, PointF c, PointerEvent mouse, float below ){
+		float w = cam.width, h = cam.height, ax = c.x + x + cam.centerOffset.x - w / 2f, ay = c.y + y + cam.centerOffset.y - h / 2f;
+		//(on a phone the thumbs' buttons stand at both sides: he is not to be behind them)
+		float side = com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.on() && !com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.up() ? Math.max( SIDE, Math.min( w * 0.3f, com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.SIDE * PixelScene.uiCamera.zoom / cam.zoom + S ) ) : SIDE;
+		float tx = Math.max( kept.x + side - w, Math.min( kept.x - side, ax ) ), ty = Math.max( kept.y + BOTTOM + below - h, Math.min( kept.y - TOP, ay ) );
+		float k = Math.min( 1f, Game.elapsed * KEEP_SPEED );
+		x += (tx - ax) * k;
+		y += (ty - ay) * k;
+		return Math.hypot( tx - ax, ty - ay ) < 0.7f;
+	}
+
 	void update( Camera cam, RecoilAim aim, PointerEvent mouse ){
 		PointF c = Dungeon.hero.sprite.center();
 		float mx = cam.scroll.x + cam.width / 2f - cam.centerOffset.x, my = cam.scroll.y + cam.height / 2f - cam.centerOffset.y;
@@ -140,8 +186,14 @@ class AimView {
 		lagX -= lagX * k;
 		lagY -= lagY * k;
 
+		boolean there = false;
 		//(nothing moves under a finger that is holding the recoil down; after the shot it goes on from where it is)
 		if (!aim.sightingUp()) set = false;
+		else if (kept != null){
+			gliding = false;
+			set = false;
+			there = goTo( cam, c, mouse, GameScene.coveredBelow() / cam.zoom );
+		}
 		else {
 			gliding = false;
 			float px = (mouse.current.x - cam.x) / cam.zoom, py = (mouse.current.y - cam.y) / cam.zoom;
@@ -194,6 +246,11 @@ class AimView {
 		}
 		cam.panTo( new PointF( c.x + x + lagX, c.y + y + lagY ), 0f );
 		cam.scroll.set( c.x + x + lagX + cam.centerOffset.x - cam.width / 2f, c.y + y + lagY + cam.centerOffset.y - cam.height / 2f );
+		if (kept != null && aim.sightingUp()){
+			com.watabou.utils.Point p = cam.cameraToScreen( kept.x, kept.y );
+			mouse.current.set( Math.max( 1, Math.min( Game.width - 1, p.x ) ), Math.max( 1, Math.min( Game.height - 1, p.y ) ) );
+			if (there) kept = null;
+		}
 	}
 
 	//how far the view leans with the cursor at p: `from` where it was at the start, `least` and `most` with it at either edge, if GAIN lets it

@@ -40,7 +40,7 @@ import java.util.ArrayList;
 // A subclass lays its page out in page(), from `y` down; WndQuests and WndTrade are such
 public abstract class WndPage extends Window {
 
-	protected static final int WIDE = 160, LINE = 9, BUTTON_H = 15;
+	protected static final int WIDE = com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.fit( 160, 250 ), LINE = com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.fit( 9, 11 ), BUTTON_H = com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.fit( 15, 22 );
 	protected static final int DIM = 0x6F7577;
 
 	private static class Hot {
@@ -119,14 +119,14 @@ public abstract class WndPage extends Window {
 			RimPatch.block( in, 0, y, w, 1, RimPatch.EDGE_DIM );
 			y += 5;
 		}
-		RimPatch.label( in, s, 0, y, RimPatch.BRIGHT );
+		RimPatch.read( in, s, 0, y, RimPatch.BRIGHT );
 		y += LINE + 2;
 	}
 
 	protected void words( String s, int color ){ y = text( in, s, 0, y, w, color ) + 3; }
 
 	protected static float text( Group g, String s, float x, float y, float room, int color ){
-		RenderedTextBlock t = PixelScene.renderTextBlock( 6 );
+		RenderedTextBlock t = PixelScene.renderTextBlock( com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.fit( 6, 7 ) );
 		t.setHightlighting( false );
 		t.text( s, (int) room );
 		t.hardlight( color );
@@ -138,7 +138,7 @@ public abstract class WndPage extends Window {
 
 	protected void button( String s, float x, float y, float bw, boolean ready, Runnable does ){
 		GearSheet.box( in, x, y, bw, BUTTON_H, ready ? 0xFFB9B49A : RimPatch.EDGE_DIM, ready ? 0xFF454C4B : 0xFF1A1C1D );
-		RenderedTextBlock t = RimPatch.label( in, s, 0, 0, ready ? RimPatch.BRIGHT : DIM );
+		RenderedTextBlock t = RimPatch.read( in, s, 0, 0, ready ? RimPatch.BRIGHT : DIM );
 		GearSheet.at( t, x + (bw - t.width()) / 2f, y + (BUTTON_H - t.height()) / 2f );
 		if (ready) tap( x, y, bw, BUTTON_H, () -> {
 			Sample.INSTANCE.play( Assets.Sounds.CLICK );

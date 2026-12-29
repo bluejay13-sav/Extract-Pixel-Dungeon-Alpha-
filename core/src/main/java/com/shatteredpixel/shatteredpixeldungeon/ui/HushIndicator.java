@@ -109,7 +109,7 @@ public class HushIndicator extends Tag {
 	public void update() {
 		Hero hero = Dungeon.hero;
 		Hush hush = Hush.of();
-		visible = hush != null && hero.isAlive() && !GameScene.interfaceHidden();
+		visible = hush != null && hero.isAlive() && !GameScene.interfaceHidden() && !PhoneControls.on();
 		if (visible){
 			int now = hush.left() > 0 ? WORKS : hush.rest() > 0 ? RESTS : READY;
 			if (now != color){

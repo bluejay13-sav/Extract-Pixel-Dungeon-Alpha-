@@ -221,6 +221,7 @@ public class ItemSprite extends MovieClip {
 	private static final int MARK_NEAR = 6;
 	private static final float MARK_FADE = 0.25f;
 
+	//(someone falls on the actors' thread while the picture is drawn on the other: body only once all of it is there)
 	private void viewBody( Heap heap ){
 		if (this.emitter != null) this.emitter.killAndErase();
 		emitter = null;

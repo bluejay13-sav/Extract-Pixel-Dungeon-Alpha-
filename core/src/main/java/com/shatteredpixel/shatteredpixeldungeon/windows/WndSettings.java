@@ -58,11 +58,11 @@ import java.util.Locale;
 
 public class WndSettings extends WndTabbed {
 
-	private static final int WIDTH_P	    = 122;
-	private static final int WIDTH_L	    = 223;
+	private static final int WIDTH_P	    = com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.fit( 122, 160 );
+	private static final int WIDTH_L	    = com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.fit( 223, 290 );
 
-	private static final int SLIDER_HEIGHT	= 21;
-	private static final int BTN_HEIGHT	    = 16;
+	private static final int SLIDER_HEIGHT	= com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.fit( 21, 24 );
+	private static final int BTN_HEIGHT	    = com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.fit( 16, 22 );
 	private static final float GAP          = 1;
 
 	private DisplayTab  display;
@@ -226,6 +226,7 @@ public class WndSettings extends WndTabbed {
 		ColorBlock sep1;
 		CheckBox chkFullscreen;
 		CheckBox chkLandscape;
+		RedButton btnTurning; //Extract Pixel Dungeon
 		CheckBox chkCover, chkHelmet; //Extract Pixel Dungeon
 		OptionSlider optNight;
 		ColorBlock sep2;
@@ -264,7 +265,15 @@ public class WndSettings extends WndTabbed {
 			}
 			add(chkFullscreen);
 
-			if (DeviceCompat.isAndroid()) {
+			if (com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.on()){
+				add( btnTurning = new RedButton( Messages.get( this, "turning" + SPDSettings.turning() ) ){
+					@Override
+					protected void onClick(){
+						SPDSettings.turning( (SPDSettings.turning() + 1) % 3 );
+						text( Messages.get( DisplayTab.class, "turning" + SPDSettings.turning() ) );
+					}
+				} );
+			} else if (DeviceCompat.isAndroid()) {
 				chkLandscape = new CheckBox(Messages.get(this, "landscape")) {
 					@Override
 					protected void onClick() {
@@ -365,9 +374,30 @@ public class WndSettings extends WndTabbed {
 
 			bottom = sep1.y + 1;
 
+			if (com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.on() && width > 200){
+				float half = (width - 2) / 2;
+				chkFullscreen.setRect(0, bottom + GAP, half, SLIDER_HEIGHT);
+				btnTurning.setRect(half + 2, bottom + GAP, half, SLIDER_HEIGHT);
+				chkCover.setRect(0, btnTurning.bottom() + GAP, half, SLIDER_HEIGHT);
+				chkHelmet.setRect(half + 2, chkCover.top(), half, SLIDER_HEIGHT);
+				sep2.size(width, 1);
+				sep2.y = chkHelmet.bottom() + GAP;
+				float third = (width - 4) / 3;
+				optNight.setRect(0, sep2.y + 1 + GAP, third, SLIDER_HEIGHT);
+				optBrightness.setRect(third + 2, optNight.top(), third, SLIDER_HEIGHT);
+				optVisGrid.setRect(2 * third + 4, optNight.top(), third, SLIDER_HEIGHT);
+				optFollowIntensity.setRect(0, optVisGrid.bottom() + GAP, half, SLIDER_HEIGHT);
+				optScreenShake.setRect(half + 2, optFollowIntensity.top(), half, SLIDER_HEIGHT);
+				height = optScreenShake.bottom();
+				return;
+			}
 			chkFullscreen.setRect(0, bottom + GAP, width, BTN_HEIGHT);
 			bottom = chkFullscreen.bottom();
 
+			if (btnTurning != null){
+				btnTurning.setRect(0, bottom + GAP, width, BTN_HEIGHT);
+				bottom = btnTurning.bottom();
+			}
 			if (chkLandscape != null) {
 				chkLandscape.setRect(0, bottom + GAP, width, BTN_HEIGHT);
 				bottom = chkLandscape.bottom();
@@ -641,7 +671,7 @@ public class WndSettings extends WndTabbed {
 					}
 				}
 			};
-			chkVibrate.enable(Game.platform.supportsVibration());
+			chkVibrate.enable(DeviceCompat.isDesktop() && Game.platform.supportsVibration());
 			if (chkVibrate.active) {
 				chkVibrate.checked(SPDSettings.vibration());
 			}
@@ -672,6 +702,14 @@ public class WndSettings extends WndTabbed {
 				}
 			}
 
+			if (com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.on()){
+				if (btnToolbarSettings != null) btnToolbarSettings.visible = btnToolbarSettings.active = false;
+				chkVibrate.visible = chkVibrate.active = false;
+				sep2.visible = false;
+				chkFont.setRect(0, height + GAP, width, BTN_HEIGHT);
+				height = chkFont.bottom();
+				return;
+			}
 			if (btnToolbarSettings != null) {
 				btnToolbarSettings.setRect(0, height + GAP, width, BTN_HEIGHT);
 				height = btnToolbarSettings.bottom();

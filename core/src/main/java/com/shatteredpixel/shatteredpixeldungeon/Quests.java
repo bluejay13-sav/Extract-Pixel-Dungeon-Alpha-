@@ -197,7 +197,7 @@ public class Quests {
 				.guide( "search", "exit" );
 		q( "M2", WOMAN, "M1", new Step( Do.ROOMS, BAY, 3, 13, 15, 47, 15, 23, 48 ), use( BAY, 1, 26, 50, 27, 50, 28, 50 ) )
 				.gain( () -> of( new SchoolBag(), new Helmet( Helmet.Kind.CITYGUARD_P2 ), new Ammo9().quantity( 60 ) ) )
-				.guide( "listen" );
+				.guide( "listen", "guard" );
 		q( "M3", SCI, "M2", use( BAY, 2, 43, 135 ).with( CityMedicine.Kind.BANDAGE, true ), use( BAY, 4, 43, 135 ).with( SurgeryKit.class, true ) )
 				.given( () -> of( med( CityMedicine.Kind.BANDAGE, 1 ), new SurgeryKit() ) )
 				.gain( () -> kit( of( new SurgeryKit(), med( CityMedicine.Kind.ASPIRIN, 1 ), med( CityMedicine.Kind.FOAM, 1 ), money( 30 ) ), BOARD, 2, NAIL_BOX, 1, CLEAN_CLOTH, 2 ) )
@@ -526,7 +526,7 @@ public class Quests {
 				return;
 			}
 			if (who.equals( SMUGGLER )){
-				new Trade( level ).open();
+				WndGuide.before( "trade", () -> new Trade( level ).open() );
 				return;
 			}
 			State mine = null;
@@ -649,7 +649,15 @@ public class Quests {
 		return all;
 	}
 	public static final float PAYS = .6f, ASKS = 1.25f;
-	public static int pays( Item i ){ return i instanceof Banknotes ? 0 : (int) Math.floor( Math.max( 0, i.value() ) * PAYS ); }
+	public static int pays( Item i ){
+		if (i instanceof Banknotes) return 0;
+		int n = (int) Math.floor( Math.max( 0, i.value() ) * PAYS );
+		float exactly = PAYS * (i instanceof com.shatteredpixel.shatteredpixeldungeon.items.guns.Ammo ? i.quantity() * ((com.shatteredpixel.shatteredpixeldungeon.items.guns.Ammo) i).roubles() / 1000f : i.value());
+		return n == 0 && exactly >= .5f ? 1 : n;
+	}
+
+	//how many of these rounds he buys at least
+	public static int fewest( com.shatteredpixel.shatteredpixeldungeon.items.guns.Ammo a ){ return (int) Math.ceil( .5f / (PAYS * a.roubles() / 1000f) ); }
 	public static int asks( Item i ){ return Math.max( 1, (int) Math.ceil( i.value() * ASKS ) ); }
 
 	private static int worth( List<Item> all ){
@@ -1065,7 +1073,11 @@ public class Quests {
 		Dungeon.observe();
 	}
 
+	//which way the last hint asked for pointed: 0 north, then clockwise; -1: nowhere, he is there (WndQuests draws it)
+	public static int way = 0;
+
 	public static String hint( Step p ){
+		way = -1;
 		if (!(Dungeon.level instanceof BayLevel) || p.cells() == 0 && p.hides.isEmpty()) return null;
 		BayLevel level = (BayLevel) Dungeon.level;
 		if (!here( level, p )) return null;
@@ -1096,6 +1108,7 @@ public class Quests {
 		int w = level.width(), dx = to % w - from % w, dy = to / w - from / w, far = Math.max( Math.abs( dx ), Math.abs( dy ) );
 		if (far <= 3) return Messages.get( Quests.class, same ? "here" : "here_floor" );
 		String dir = Math.abs( dy ) * 2 < Math.abs( dx ) ? dx > 0 ? "e" : "w" : Math.abs( dx ) * 2 < Math.abs( dy ) ? dy > 0 ? "s" : "n" : (dy > 0 ? "s" : "n") + (dx > 0 ? "e" : "w");
+		way = java.util.Arrays.asList( "n", "ne", "e", "se", "s", "sw", "w", "nw" ).indexOf( dir );
 		return Messages.get( Quests.class, "hint", Messages.get( Quests.class, "dir_" + dir ), far );
 	}
 

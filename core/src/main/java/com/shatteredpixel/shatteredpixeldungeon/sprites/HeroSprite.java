@@ -401,6 +401,10 @@ public class HeroSprite extends CharSprite {
 		else                    super.onComplete( anim );
 	}
 
+	public Animation running(){
+		return run;
+	}
+
 	@Override
 	public void draw() {
 		if (rolling >= 0){

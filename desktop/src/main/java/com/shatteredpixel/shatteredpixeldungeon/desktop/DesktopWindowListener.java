@@ -21,9 +21,11 @@
 
 package com.shatteredpixel.shatteredpixeldungeon.desktop;
 
+import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Window;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3WindowListener;
 import com.shatteredpixel.shatteredpixeldungeon.SPDSettings;
+import com.watabou.input.InputHandler;
 import com.watabou.noosa.audio.Music;
 
 import org.lwjgl.glfw.GLFWNativeWin32;
@@ -44,6 +46,8 @@ public class DesktopWindowListener implements Lwjgl3WindowListener {
 	
 	@Override
 	public void maximized ( boolean b ) {
+		//Extract Pixel Dungeon: only what the player does to the window itself counts (DesktopPlatformSupport.cover)
+		if (DesktopPlatformSupport.covering()) return;
 		SPDSettings.windowMaximized( b );
 		if (b){
 			SPDSettings.windowResolution(DesktopPlatformSupport.previousSizes[1]);
@@ -52,12 +56,26 @@ public class DesktopWindowListener implements Lwjgl3WindowListener {
 	
 	@Override
 	public void iconified ( boolean b ) { }
+	//Extract Pixel Dungeon: over the whole screen the game is put by when another window comes to the front, as it was when it was minimised for that:
+	// it saves, and the time of a raid stands still
+	private boolean putBy = false;
+
 	public void focusLost () {
+		InputHandler.focus( false );
+		if (DesktopPlatformSupport.covering() && !putBy){
+			putBy = true;
+			Gdx.app.getApplicationListener().pause();
+		}
 		if (!SPDSettings.playMusicInBackground()) {
 			Music.INSTANCE.pause();
 		}
 	}
 	public void focusGained () {
+		InputHandler.focus( true );
+		if (putBy){
+			putBy = false;
+			Gdx.app.getApplicationListener().resume();
+		}
 		if (!SPDSettings.playMusicInBackground()){
 			Music.INSTANCE.resume();
 		}

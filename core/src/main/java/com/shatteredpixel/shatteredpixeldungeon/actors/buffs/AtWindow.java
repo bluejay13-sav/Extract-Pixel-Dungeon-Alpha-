@@ -101,7 +101,8 @@ public class AtWindow extends Buff {
 	}
 
 	public static boolean clears( int a, int b, int c ){
-		if (ALL.isEmpty()) return false;
+		//(between the window and the house below or the ground right under it: a wall like any other)
+		if (ALL.isEmpty() || blocks( a, b )) return false;
 		AtWindow w = at( a ), v = at( b );
 		if (w != null && w.along( c ) || v != null && v.along( c )) return true;
 		if (w == null) w = v;

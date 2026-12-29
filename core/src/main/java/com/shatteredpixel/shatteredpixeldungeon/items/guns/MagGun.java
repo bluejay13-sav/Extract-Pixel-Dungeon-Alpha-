@@ -187,11 +187,23 @@ public abstract class MagGun extends TestGun {
 		TestGun held = hero.belongings.gunInHand();
 		if (held instanceof MagGun) gun = (MagGun) held;
 		if (gun == null) gun = hero.belongings.getItem( MagGun.class );
+		if (Dungeon.level instanceof com.shatteredpixel.shatteredpixeldungeon.levels.HideoutLevel && !(gun != null && gun.fuller( hero ))){
+			for (TestGun g : hero.belongings.guns) if (g instanceof MagGun && ((MagGun) g).fuller( hero )){
+				gun = (MagGun) g;
+				break;
+			}
+		}
 		if (gun == null){
 			GLog.w( Messages.get( MagGun.class, "no_gun" ) );
 			return;
 		}
 		gun.execute( hero, AC_RELOAD );
+	}
+
+	//is a magazine or clip with more in it than its own among his things? (a gun without a magazine to take out: any rounds for it, and room for them)
+	protected boolean fuller( Hero hero ){
+		for (Magazine m : hero.belongings.getAllItems( Magazine.class )) if (m != mag && magazine().isInstance( m ) && m.rounds > (mag == null ? 0 : mag.rounds)) return true;
+		return false;
 	}
 
 	protected void reload( Hero hero ){
@@ -206,10 +218,12 @@ public abstract class MagGun extends TestGun {
 		}
 		Magazine best = fullest.isEmpty() ? null : Random.element( fullest );
 		if (best == null){
+			com.shatteredpixel.shatteredpixeldungeon.windows.WndGuide.once( "load" );
 			GLog.w( Messages.get( MagGun.class, "no_mag" ) );
 			return;
 		}
 		if (best.rounds <= 0){
+			com.shatteredpixel.shatteredpixeldungeon.windows.WndGuide.once( "load" );
 			GLog.w( Messages.get( MagGun.class, "only_empty" ) );
 			return;
 		}

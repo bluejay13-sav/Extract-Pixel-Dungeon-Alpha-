@@ -105,7 +105,20 @@ public class RollIndicator extends Tag {
 		else GameScene.selectCell( WHERE );
 	}
 
-	private static void go( int step ){
+	//a thumb pulls its button that way (PhoneControls): 0, no way yet
+	private static boolean pulling = false;
+	private static int pulled = 0;
+
+	static void pull( boolean on, int step ){
+		pulling = on;
+		pulled = step;
+	}
+
+	static void asks(){
+		GameScene.selectCell( WHERE );
+	}
+
+	static void go( int step ){
 		if (!Dungeon.hero.roll( step )) GLog.i( Messages.get( Roll.class, "no" ) );
 	}
 
@@ -144,7 +157,7 @@ public class RollIndicator extends Tag {
 	@Override
 	public void update() {
 		Hero hero = Dungeon.hero;
-		visible = Roll.allowed( hero ) && !GameScene.interfaceHidden();
+		visible = Roll.allowed( hero ) && !GameScene.interfaceHidden() && !PhoneControls.on();
 		if (visible){
 			int rest = Roll.rest(), now = rest > 0 ? RESTS : READY;
 			if (now != color){
@@ -180,7 +193,7 @@ public class RollIndicator extends Tag {
 	public static class Ways extends Group {
 
 		private final ColorBlock[] at = new ColorBlock[16];
-		private int from = -1;
+		private int from = -1, to = 0;
 
 		public Ways(){
 			for (int i = 0; i < at.length; i++) add( at[i] = new ColorBlock( 14, 14, 0xFFF2C14E ) );
@@ -191,19 +204,21 @@ public class RollIndicator extends Tag {
 		public void update() {
 			super.update();
 			Hero hero = Dungeon.hero;
-			visible = asking && hero != null && hero.ready && Dungeon.level != null;
+			visible = (asking || pulling) && hero != null && hero.ready && Dungeon.level != null;
 			if (!visible){
 				from = -1;
 				return;
 			}
-			if (from == hero.pos) return;
+			int way = pulling ? pulled : 0;
+			if (from == hero.pos && to == way) return;
 			from = hero.pos;
+			to = way;
 			int w = Dungeon.level.width(), i = 0;
 			for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++){
 				if (dx == 0 && dy == 0) continue;
 				int step = dx + w * dy, end = Roll.end( from, step );
-				put( at[i++], end == -1 ? -1 : from + step, end == from + step ? 0.42f : 0.2f );
-				put( at[i++], end == from + 2 * step ? end : -1, 0.42f );
+				put( at[i++], end == -1 ? -1 : from + step, (end == from + step ? 0.42f : 0.2f) + (way == step ? 0.35f : 0) );
+				put( at[i++], end == from + 2 * step ? end : -1, way == step ? 0.77f : 0.42f );
 			}
 		}
 

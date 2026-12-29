@@ -72,8 +72,26 @@ public class InputHandler extends InputAdapter {
 	// *** Pointer Input ***
 	// *********************
 	
+	//Extract Pixel Dungeon: the window has lost the focus: the buttons the system lets go of by itself are no clicks. And the click
+	// that brings the window back does nothing in the game. Both used to send the hero walking (DesktopWindowListener).
+	// They count as let go only when the window is back, so that what is on the screen, a gun held up too, stays as it is while it is being captured
+	private static final java.util.ArrayList<PointerEvent> lostHold = new java.util.ArrayList<>();
+	private static boolean unfocused = false;
+	private static long focusedAt = 0;
+	private static final long COMING_BACK = 100;
+
+	public static void focus( boolean on ){
+		unfocused = !on;
+		if (on){
+			focusedAt = System.currentTimeMillis();
+			for (PointerEvent e : lostHold) PointerEvent.addPointerEvent( e );
+			lostHold.clear();
+		}
+	}
+
 	@Override
 	public synchronized boolean touchDown(int screenX, int screenY, int pointer, int button) {
+		if (System.currentTimeMillis() - focusedAt < COMING_BACK) return true;
 		if (screenX < 0 || screenX > Game.width || screenY < 0 || screenY > Game.height){
 			return true;
 		}
@@ -101,6 +119,10 @@ public class InputHandler extends InputAdapter {
 	
 	@Override
 	public synchronized boolean touchUp(int screenX, int screenY, int pointer, int button) {
+		if (unfocused && button < 3){
+			lostHold.add( new PointerEvent( screenX, screenY, id( pointer, button ), PointerEvent.Type.CANCEL, button ) );
+			return true;
+		}
 
 		if (button >= 3 && KeyBindings.isKeyBound( button + 1000 )) {
 			KeyEvent.addKeyEvent( new KeyEvent( button + 1000, false ) );

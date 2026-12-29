@@ -130,8 +130,8 @@ public class LootChest implements OpenBox {
 		BODY      ( 6, 10, 1f,
 				null, Assets.Sounds.SEARCH_CLOSET ),
 
-		//--- the hideout's storeroom (HideoutLevel): his own things, kept from raid to raid. Sixty cells at its first level
-		STORE     ( 6, 10, 0f,
+		//--- the hideout's storeroom (HideoutLevel): his own things, kept from raid to raid. How many rows: Hideout.storeRows
+		STORE     ( 6, 30, 0f,
 				null, Assets.Sounds.SEARCH_CRATE ),
 
 		LUGGAGE   ( 3, 2, 1f,

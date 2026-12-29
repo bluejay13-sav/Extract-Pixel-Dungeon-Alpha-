@@ -39,8 +39,8 @@ import java.io.IOException;
 
 public class WndGame extends Window {
 
-	private static final int WIDTH		= 120;
-	private static final int BTN_HEIGHT	= 20;
+	private final int WIDTH		= com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.wide( 120, 180 );
+	private static final int BTN_HEIGHT	= com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.fit( 20, 25 );
 	private static final int GAP		= 2;
 	
 	private int pos;

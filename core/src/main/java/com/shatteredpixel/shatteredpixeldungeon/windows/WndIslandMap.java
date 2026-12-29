@@ -41,7 +41,7 @@ import com.watabou.utils.PointF;
 public class WndIslandMap extends Window {
 
 	private static final String MAP = "interfaces/island_map.png", MAP_PORT = "interfaces/island_map_port.png";
-	private static final int W = 256, H = 160, GAP = 4, BUTTON = 18;
+	private static final int W = 256, H = 160, GAP = 4, BUTTON = com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.fit( 18, 22 );
 	private static final int LEAST_W = 170;
 	private static final int BX = 72, BY = 98, BW = 58, BH = 29, HX = 36, HY = 112, RIM = 6;
 
@@ -212,8 +212,16 @@ public class WndIslandMap extends Window {
 	}
 
 	private void set(){
+		boolean port = chosen.port;
 		hide();
-		leave.to( chosen.port );
+		if (com.shatteredpixel.shatteredpixeldungeon.Raid.sky() != com.shatteredpixel.shatteredpixeldungeon.actors.Sky.NIGHT) leave.to( port );
+		else GameScene.show( new WndOptions( Messages.get( this, "night_title" ), Messages.get( this, "night_text" ) + (com.shatteredpixel.shatteredpixeldungeon.Quests.night() ? "" : " " + Messages.get( this, "night_wait" )) + "\n\n" + Messages.get( this, "night_ask" ),
+				Messages.get( this, "night_go" ), Messages.get( this, "night_stay" ) ){
+			@Override
+			protected void onSelect( int index ) {
+				if (index == 0) leave.to( port );
+			}
+		} );
 	}
 
 	private void say( String key ){

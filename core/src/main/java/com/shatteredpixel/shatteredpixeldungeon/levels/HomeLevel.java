@@ -528,7 +528,9 @@ public class HomeLevel extends Level implements LiftLevel {
 	//the lift may already be here (coming back up from the lobby): still not without them
 	@Override
 	public boolean activateTransition( Hero hero, LevelTransition transition ) {
-		return packed( hero, false ) && super.activateTransition( hero, transition );
+		if (!packed( hero, false ) || locked) return false;
+		com.shatteredpixel.shatteredpixeldungeon.scenes.Curtain.fall( () -> super.activateTransition( hero, transition ) );
+		return true;
 	}
 
 	private static void say( Hero hero, String key ){

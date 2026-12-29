@@ -95,7 +95,7 @@ public class GameLog extends Component implements Signal.Listener<String> {
 
 					} else {
 
-						lastEntry = PixelScene.renderTextBlock( text, 6 );
+						lastEntry = PixelScene.renderTextBlock( text, PhoneControls.on() ? 7 : 6 );
 						lastEntry.hardlight( color );
 						lastColor = color;
 						add( lastEntry );
@@ -135,7 +135,7 @@ public class GameLog extends Component implements Signal.Listener<String> {
 	
 	private synchronized void recreateLines() {
 		for (Entry entry : entries) {
-			lastEntry = PixelScene.renderTextBlock( entry.text, 6 );
+			lastEntry = PixelScene.renderTextBlock( entry.text, PhoneControls.on() ? 7 : 6 );
 			lastEntry.hardlight( lastColor = entry.color );
 			add( lastEntry );
 		}

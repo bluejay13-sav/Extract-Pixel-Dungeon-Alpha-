@@ -43,8 +43,15 @@ public class DeviceCompat {
 		return SharedLibraryLoader.os == Os.IOS;
 	}
 
+	//Extract Pixel Dungeon: -Dphone=2 on a computer: as on a phone with a screen of that density, to try it
+	private static final boolean PHONE = System.getProperty( "phone" ) != null;
+
+	public static float density( float real ){
+		return PHONE ? Float.parseFloat( System.getProperty( "phone" ) ) : real;
+	}
+
 	public static boolean isDesktop(){
-		return SharedLibraryLoader.os == Os.Windows || SharedLibraryLoader.os == Os.MacOsX || SharedLibraryLoader.os == Os.Linux;
+		return !PHONE && (SharedLibraryLoader.os == Os.Windows || SharedLibraryLoader.os == Os.MacOsX || SharedLibraryLoader.os == Os.Linux);
 	}
 
 	public static boolean hasHardKeyboard(){

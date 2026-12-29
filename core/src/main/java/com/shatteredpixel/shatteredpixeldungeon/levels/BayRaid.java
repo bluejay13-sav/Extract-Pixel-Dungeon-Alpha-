@@ -59,10 +59,13 @@ public class BayRaid extends Group {
 	}
 
 	private boolean told = false;
+	//(the map they were told of: a phone turned over makes all of this anew)
+	private static java.lang.ref.WeakReference<Object> toldOf = null;
 	//as he comes in: which ways lead out this time
 	private void tell(){
 		told = true;
-		if (level.turn() > 1) return;
+		if (level.turn() > 1 || toldOf != null && toldOf.get() == level) return;
+		toldOf = new java.lang.ref.WeakReference<>( level );
 		StringBuilder names = new StringBuilder();
 		for (int o : outs) names.append( names.length() == 0 ? "" : ", " ).append( Messages.get( this, level.wayName( o ), BayLevel.taxiPrice() ) );
 		GLog.i( Messages.get( this, "ways", names ) );

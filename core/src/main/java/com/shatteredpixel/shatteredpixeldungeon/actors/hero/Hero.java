@@ -1034,6 +1034,7 @@ public class Hero extends Char {
 		}
 		
 		checkVisibleMobs();
+		com.shatteredpixel.shatteredpixeldungeon.windows.WndGuide.look( this );
 		if (buff(TalismanOfForesight.Foresight.class) != null){
 			buff(TalismanOfForesight.Foresight.class).checkAwareness();
 		}
@@ -2520,7 +2521,7 @@ public class Hero extends Char {
 
 		if (step != -1) {
 
-			if (steps++ == 0) far = Dungeon.level.ofTheCity() && path != null && path.size() + 1 >= FAR;
+			if (steps++ == 0) far = Dungeon.level.ofTheCity() && path != null && path.size() + 1 >= FAR && Dungeon.level.distance( pos, target ) >= FAR;
 			float delay = 1;
 
 			if (buff(GreaterHaste.class) != null){

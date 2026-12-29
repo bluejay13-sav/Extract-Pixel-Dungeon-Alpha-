@@ -45,7 +45,7 @@ public class WndGuide extends Window {
 	private static final float SPEECH = 1.3f;
 
 	private final Image film;
-	private final int frames, fps;
+	private int frames, fps;
 	private float time = 0;
 
 	public WndGuide( String key, int frames ){
@@ -59,8 +59,17 @@ public class WndGuide extends Window {
 		int dots = 1;
 		while (FRAME_W * (dots + 1) / zoom <= Math.min( 200, PixelScene.uiCamera.width - 20 )
 				&& FRAME_H * (dots + 1) / zoom <= PixelScene.uiCamera.height - 80) dots++;
-		film = new Image( "interfaces/guide_" + key + ".png", 0, 0, FRAME_W, FRAME_H );
+		boolean thumb = com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.on() && THUMB.containsKey( key );
+		if (thumb){
+			this.frames = THUMB.get( key );
+			fps = 1;
+		}
+		film = new Image( "interfaces/guide_" + key + (thumb ? "_touch" : "") + ".png", 0, 0, FRAME_W, FRAME_H );
 		film.scale.set( dots / zoom );
+		if (com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.on() && !com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.up()){
+			beside( key );
+			return;
+		}
 		int width = Math.max( 130, Math.round( film.width() ) );
 
 		RenderedTextBlock title = PixelScene.renderTextBlock( Messages.get( this, key + "_title" ), 9 );
@@ -72,9 +81,16 @@ public class WndGuide extends Window {
 		film.y = title.bottom() + GAP;
 		add( film );
 
-		RenderedTextBlock text = PixelScene.renderTextBlock( Messages.get( this, key + (DeviceCompat.isDesktop() ? "_text" : "_touch") ), 6 );
+		RenderedTextBlock text = PixelScene.renderTextBlock( Messages.get( this, key + (com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.on() || !DeviceCompat.isDesktop() ? "_touch" : "_text") ), com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.fit( 6, 7 ) );
 		text.maxWidth( width );
 		text.setPos( 0, film.y + film.height() + GAP );
+		//(on a low screen wider, so that the button stays in sight)
+		while (text.bottom() + GAP + 16 > PixelScene.uiCamera.height - 20 && width + 20 <= Math.min( 240, PixelScene.uiCamera.width - 20 )){
+			width += 20;
+			text.maxWidth( width );
+			film.x = (width - film.width()) / 2f;
+			text.setPos( 0, film.y + film.height() + GAP );
+		}
 		add( text );
 
 		RedButton ok = new RedButton( Messages.get( this, "ok" ) ){
@@ -83,9 +99,36 @@ public class WndGuide extends Window {
 				hide();
 			}
 		};
-		ok.setRect( 0, text.bottom() + GAP, width, 16 );
+		ok.setRect( 0, text.bottom() + GAP, width, com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.fit( 16, 24 ) );
 		add( ok );
 		resize( width, (int) ok.bottom() );
+	}
+
+	private void beside( String key ){
+		float left = film.width() + 8;
+		int words = (int) Math.min( 170, PixelScene.uiCamera.width - 16 - left );
+		RenderedTextBlock title = PixelScene.renderTextBlock( Messages.get( this, key + "_title" ), 9 );
+		title.maxWidth( words );
+		title.hardlight( TITLE_COLOR );
+		title.setPos( left, 0 );
+		add( title );
+		RenderedTextBlock text = PixelScene.renderTextBlock( Messages.get( this, key + "_touch" ), 7 );
+		text.maxWidth( words );
+		text.setPos( left, title.bottom() + 5 );
+		add( text );
+		float high = Math.max( film.height(), text.bottom() + 6 + 24 );
+		film.x = 0;
+		film.y = PixelScene.align( (high - film.height()) / 2f );
+		add( film );
+		RedButton ok = new RedButton( Messages.get( this, "ok" ) ){
+			@Override
+			protected void onClick() {
+				hide();
+			}
+		};
+		ok.setRect( left, high - 24, words, 24 );
+		add( ok );
+		resize( (int) left + words, (int) Math.ceil( high ) );
 	}
 
 	//(on a run) the ones read already: beaten and back in the park (StreetAfterLevel), he is not stopped by them again
@@ -104,10 +147,83 @@ public class WndGuide extends Window {
 	//(pictures of each of those the quests show: art/tools/TeachArt.java, words art/quests/guides.mjs)
 	private static final java.util.HashMap<String, Integer> FILMS = new java.util.HashMap<>();
 	static {
-		Object[] all = { "search", 3, "exit", 2, "listen", 1, "wound", 1, "cover", 2, "headset", 2, "shutter", 3, "night", 2, "plates", 1, "scope", 1, "window", 2, "key", 2, "hunger", 1 };
+		Object[] all = { "search", 3, "exit", 2, "listen", 1, "wound", 1, "cover", 2, "headset", 2, "shutter", 3, "night", 2, "plates", 1, "scope", 1, "window", 2, "key", 2, "hunger", 1,
+				"walk", 3, "turn", 4, "load", 3, "recoil", 4, "guard", 4, "nade", 4, "weight", 3, "rounds", 1, "trade", 3, "facility", 1 };
 		for (int i = 0; i < all.length; i += 2) FILMS.put( (String) all[i], (Integer) all[i + 1] );
 	}
+	private static final java.util.HashMap<String, Integer> THUMB = new java.util.HashMap<>();
+	static {
+		Object[] all = { "shoot", 5, "stone", 4, "search", 3, "plates", 3, "cover", 4,
+				"walk", 3, "turn", 5, "load", 4, "recoil", 4, "guard", 4, "nade", 4, "weight", 3, "trade", 3 };
+		for (int i = 0; i < all.length; i += 2) THUMB.put( (String) all[i], (Integer) all[i + 1] );
+	}
 	public static void shown( String key ){ if (FILMS.containsKey( key )) after( key, FILMS.get( key ) ); }
+
+
+	private static final HashSet<String> told = new HashSet<>(), waits = new HashSet<>();
+	private static boolean asked = false;
+
+	private static boolean told( String key ){
+		if (!asked){
+			asked = true;
+			for (String k : com.shatteredpixel.shatteredpixeldungeon.SPDSettings.guidesTold().split( " " )) told.add( k );
+		}
+		return told.contains( key );
+	}
+
+	private static void tell( String key ){
+		if (told( key )) return;
+		told.add( key );
+		com.shatteredpixel.shatteredpixeldungeon.SPDSettings.guidesTold( String.join( " ", told ).trim() );
+	}
+
+	//as soon as nobody is in sight and no window is open
+	public static void once( String key ){
+		if (told( key ) || !waits.add( key )) return;
+		after( key, true, () -> {
+			tell( key );
+			GameScene.show( new WndGuide( key, FILMS.get( key ) ) );
+		} );
+	}
+
+	//before something is opened for the first time
+	public static void before( String key, Runnable then ){
+		if (told( key )){
+			then.run();
+			return;
+		}
+		tell( key );
+		GameScene.show( new WndGuide( key, FILMS.get( key ) ){
+			private boolean gone = false;
+			@Override
+			public void hide() {
+				super.hide();
+				if (gone) return;
+				gone = true;
+				Game.runOnRenderThread( () -> { if (Game.scene() instanceof GameScene) then.run(); } );
+			}
+		} );
+	}
+
+	//on a raid, before each of his turns: what he has got since the last one. One at a time
+	private static final float REST = 40;
+	private static float next = 0;
+
+	public static void look( Hero hero ){
+		if (!com.shatteredpixel.shatteredpixeldungeon.actors.hero.Load.on()) return;
+		float now = com.shatteredpixel.shatteredpixeldungeon.actors.Actor.now();
+		if (next > now + REST) next = 0;
+		if (now < next || !waits.isEmpty()) return;
+		String key = null;
+		if (!told( "weight" ) && com.shatteredpixel.shatteredpixeldungeon.actors.hero.Load.step( hero ) != com.shatteredpixel.shatteredpixeldungeon.actors.hero.Load.Step.LIGHT) key = "weight";
+		else if (!told( "nade" ) && hero.belongings.getItem( com.shatteredpixel.shatteredpixeldungeon.items.guns.TestGrenade.class ) != null) key = "nade";
+		else if (!told( "rounds" )) for (com.shatteredpixel.shatteredpixeldungeon.items.guns.Ammo a : hero.belongings.getAllItems( com.shatteredpixel.shatteredpixeldungeon.items.guns.Ammo.class ))
+			//(the plain round of a calibre has no more to its name)
+			if (a.getClass().getSuperclass() != com.shatteredpixel.shatteredpixeldungeon.items.guns.Ammo.class) key = "rounds";
+		if (key == null) return;
+		next = now + REST;
+		once( key );
+	}
 
 	//opens once what he says has been read, and not over another window or a raised gun
 	public static void after( String key, int frames ){
@@ -117,27 +233,46 @@ public class WndGuide extends Window {
 	private static final float LONGEST = 10;
 
 	public static void after( String key, Callback open ){
-		if (!read.add( Dungeon.seed + key )) return;
+		if (read.add( Dungeon.seed + key )) after( key, false, open );
+	}
+
+	//calm: only once nobody is in sight, and until then he is left alone
+	private static void after( String key, boolean calm, Callback open ){
 		Game.runOnRenderThread( () -> {
-			if (!(Game.scene() instanceof GameScene)) return;
+			if (!(Game.scene() instanceof GameScene)){
+				waits.remove( key );
+				return;
+			}
 			Game.scene().add( new Gizmo(){
 				private float t = 0;
+				//(he goes elsewhere before it opened: the next time)
+				@Override
+				public void destroy() {
+					super.destroy();
+					if (calm) waits.remove( key );
+				}
 				@Override
 				public void update() {
 					super.update();
-					t += Game.elapsed;
 					Hero hero = Dungeon.hero;
 					if (hero == null || !hero.isAlive()){
 						killAndErase();
-						read.remove( Dungeon.seed + key );
+						if (calm) waits.remove( key );
+						else read.remove( Dungeon.seed + key );
 						return;
 					}
+					if (calm && t < SPEECH && (GameScene.showingWindow() || CellSelector.rightHeld() || !hero.ready || hero.visibleEnemies() > 0)){
+						t = SPEECH - .4f;
+						return;
+					}
+					t += Game.elapsed;
 					if (t < LONGEST && !InputHold.on() && !GameScene.showingWindow()){
 						hero.interrupt();
 						Game.scene().add( new InputHold() );
 					}
 					if (t < SPEECH || !hero.ready || CellSelector.rightHeld() || GameScene.showingWindow()) return;
 					killAndErase();
+					if (calm) waits.remove( key );
 					open.call();
 				}
 			} );

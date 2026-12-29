@@ -117,7 +117,8 @@ public class PixelScene extends Scene {
 			minHeight = MIN_HEIGHT_L;
 			scaleFactor = 2.5f;
 		} else {
-			minWidth = MIN_WIDTH_P;
+			//(Extract Pixel Dungeon: his pockets beside his pack need 180)
+			minWidth = com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.on() ? 180 : MIN_WIDTH_P;
 			minHeight = MIN_HEIGHT_P;
 			scaleFactor = 2.5f;
 		}
@@ -135,6 +136,9 @@ public class PixelScene extends Scene {
 		if (defaultZoom < Math.ceil( Game.density * 2 ) || defaultZoom > maxDefaultZoom){
 			defaultZoom = (int)GameMath.gate(2, (int)Math.ceil( Game.density * scaleFactor ), maxDefaultZoom);
 			if (defaultZoom > 2 && defaultZoom - 1 >= Math.ceil( Game.density * 2 )) defaultZoom--;
+
+			//Extract Pixel Dungeon: a phone: two pixels of the interface to a point of its screen, so that the thumbs' buttons and the cells of the bag are as big as they were tried (PhoneControls)
+			if (com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.on()) defaultZoom = (int) GameMath.gate( 2, Math.round( Game.density * 2 ), maxDefaultZoom );
 
 			if (SPDSettings.interfaceSize() > 0 && defaultZoom < (maxDefaultZoom+1)/2){
 				defaultZoom = (maxDefaultZoom+1)/2;
@@ -210,6 +214,7 @@ public class PixelScene extends Scene {
 		}
 
 		super.update();
+		if (com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.on()) turning();
 		//20% deadzone
 		if (!Cursor.isCursorCaptured()) {
 			if (Math.abs(ControllerHandler.rightStickPosition.x) >= 0.2f
@@ -281,6 +286,35 @@ public class PixelScene extends Scene {
 			cursor.draw();
 		}
 	}
+
+	private static boolean turns = true;
+	private static float free = 0, just = 0;
+
+	protected boolean mayTurn(){
+		return windows().isEmpty();
+	}
+
+	public ArrayList<Gizmo> windows(){
+		ArrayList<Gizmo> l = new ArrayList<>();
+		if (members != null) for (int i = 0; i < members.size(); i++) if (members.get( i ) instanceof Window) l.add( members.get( i ) );
+		return l;
+	}
+
+	//(the screen has just been told anew how to stand: time for it to turn)
+	public static void turned(){
+		turns = true;
+		just = 1.2f;
+	}
+
+	private void turning(){
+		if (just > 0 && (just -= Game.elapsed) > 0) return;
+		if (!mayTurn()){
+			free = 0;
+			if (turns) Game.platform.mayTurn( turns = false );
+		} else if (!turns && (free += Game.elapsed) > 0.4f) Game.platform.mayTurn( turns = true );
+	}
+
+	public static boolean turns(){ return turns; }
 
 	//this system only preserves windows with a public zero-arg constructor
 	private static ArrayList<Class<?extends Window>> savedWindows = new ArrayList<>();

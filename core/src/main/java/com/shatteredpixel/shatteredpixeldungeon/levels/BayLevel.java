@@ -40,7 +40,6 @@ import com.watabou.noosa.Game;
 import com.watabou.noosa.Group;
 import com.watabou.noosa.Image;
 import com.watabou.noosa.audio.Sample;
-import com.watabou.noosa.tweeners.AlphaTweener;
 import com.watabou.utils.PathFinder;
 import com.watabou.utils.Bundle;
 import com.shatteredpixel.shatteredpixeldungeon.messages.Messages;
@@ -594,19 +593,16 @@ public class BayLevel extends Level {
 		final int to = up( hero.pos ) ? FOOT : HEAD;
 		if (Actor.findChar( to ) != null) return;
 		hero.busy();
-		for (int i = 0; i < 3; i++) Sample.INSTANCE.playDelayed( stepOn( Assets.Sounds.STEP_CONCRETE ), i * 0.28f, 0.5f, 0.5f, 0.95f + 0.05f * (i % 2) ); //his own
-		hero.sprite.parent.add( new AlphaTweener( hero.sprite, 0, 0.35f ){
-			@Override
-			protected void onComplete() {
-				super.onComplete();
+		for (int i = 0; i < 3; i++) Sample.INSTANCE.playDelayed( stepOn( Assets.Sounds.STEP_CONCRETE ), i * 0.2f, 0.5f, 0.5f, 0.95f + 0.05f * (i % 2) ); //his own
+		final com.shatteredpixel.shatteredpixeldungeon.effects.StairWalk.End low = new com.shatteredpixel.shatteredpixeldungeon.effects.StairWalk.End( FOOT, STAIRS, W, true ),
+				high = new com.shatteredpixel.shatteredpixeldungeon.effects.StairWalk.End( HEAD, HATCH, W, false );
+		hero.sprite.parent.add( new com.shatteredpixel.shatteredpixeldungeon.effects.StairWalk( (com.shatteredpixel.shatteredpixeldungeon.sprites.HeroSprite) hero.sprite,
+				hero.pos, to == HEAD ? low : high, to, to == HEAD ? high : low, () -> {
 				hero.move( to, false );
 				hero.sprite.place( to );
 				Dungeon.observe();
 				GameScene.updateFog();
-				hero.sprite.parent.add( new AlphaTweener( hero.sprite, 1, 0.35f ) );
-				hero.spendAndNext( STAIR_TURNS );
-			}
-		} );
+		}, () -> hero.spendAndNext( STAIR_TURNS ) ) );
 	}
 
 
@@ -816,6 +812,11 @@ public class BayLevel extends Level {
 			}
 		}
 
+		//(of its two ends, is it the lower one)
+		com.shatteredpixel.shatteredpixeldungeon.effects.StairWalk.End end( boolean lower ){
+			return new com.shatteredpixel.shatteredpixeldungeon.effects.StairWalk.End( foot, step, W, lower );
+		}
+
 		//(the floor between two escalators is not of them; the ramp is walked on)
 		boolean is( int c ){
 			return c % W >= x && c % W < x + w && c / W >= y && c / W < y + h && (house.equals( "ramp" ) || kindAt( c ) != '.');
@@ -898,7 +899,7 @@ public class BayLevel extends Level {
 		}
 		hero.busy();
 		String step = stepSound( from.foot );
-		for (int i = 0; i < 4; i++) Sample.INSTANCE.playDelayed( step, i * 0.26f, 0.5f, 0.5f, 0.94f + 0.05f * (i % 2) ); //his own
+		for (int i = 0; i < 4; i++) Sample.INSTANCE.playDelayed( step, i * 0.16f, 0.5f, 0.5f, 0.94f + 0.05f * (i % 2) ); //his own
 		//those after him, and how far they are from here
 		com.watabou.utils.PathFinder.buildDistanceMap( from.foot, passable, CHASED );
 		for (Mob m : mobs.toArray( new Mob[0] )){
@@ -908,10 +909,9 @@ public class BayLevel extends Level {
 			com.shatteredpixel.shatteredpixeldungeon.actors.buffs.Buff.affect( hero, com.shatteredpixel.shatteredpixeldungeon.actors.buffs.StairChase.class )
 					.add( (com.shatteredpixel.shatteredpixeldungeon.actors.mobs.GunnerDummy) m, turns + d + 2, way.foot );
 		}
-		hero.sprite.parent.add( new AlphaTweener( hero.sprite, 0, 0.45f ){
-			@Override
-			protected void onComplete() {
-				super.onComplete();
+		final boolean up = way.no > from.no;
+		hero.sprite.parent.add( new com.shatteredpixel.shatteredpixeldungeon.effects.StairWalk( (com.shatteredpixel.shatteredpixeldungeon.sprites.HeroSprite) hero.sprite,
+				hero.pos, from.end( up ), to, way.end( !up ), () -> {
 				com.shatteredpixel.shatteredpixeldungeon.actors.Tactics.stopWatch();
 				com.shatteredpixel.shatteredpixeldungeon.actors.Tactics.forgetFacing();
 				for (Mob m : mobs.toArray( new Mob[0] )) if (m instanceof com.shatteredpixel.shatteredpixeldungeon.actors.mobs.GunnerDummy) ((com.shatteredpixel.shatteredpixeldungeon.actors.mobs.GunnerDummy) m).holdStairs( from.foot );
@@ -921,10 +921,7 @@ public class BayLevel extends Level {
 				com.watabou.noosa.Camera.main.snapTo( hero.sprite.center() );
 				Dungeon.observe();
 				GameScene.updateFog();
-				hero.sprite.parent.add( new AlphaTweener( hero.sprite, 1, 0.35f ) );
-				hero.spendAndNext( turns );
-			}
-		} );
+			}, () -> hero.spendAndNext( turns ) ) );
 	}
 
 	private float hiddenFrom = 0, hiddenTo = -1;

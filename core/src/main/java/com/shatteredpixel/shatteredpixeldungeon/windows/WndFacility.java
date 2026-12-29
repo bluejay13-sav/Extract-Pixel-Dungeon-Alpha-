@@ -44,7 +44,8 @@ import java.util.Map;
 
 public class WndFacility extends Window {
 
-	private static final int WIDE = 160, PAD = 5, LINE = 9, BUTTON_H = 15, SMALL_W = 34;
+	private static int fit( int mouse, int thumb ){ return com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.fit( mouse, thumb ); }
+	private static final int WIDE = fit( 160, 250 ), PAD = 5, LINE = fit( 9, 11 ), BUTTON_H = fit( 15, 22 ), SMALL_W = fit( 34, 50 ), ROW = fit( 16, 24 );
 	private static final int GOOD = RimPatch.TEXT, BAD = GearSheet.WORSE, DIM = 0x6F7577;
 
 	private final Facility at;
@@ -53,8 +54,12 @@ public class WndFacility extends Window {
 	private ScrollPane pane;
 	private int w;
 	private float y;
+	private GearSheet.Flat raise;
 
 	//a place on the scrolled page that does something
+	//the height of a facility needed first, and of a material's line
+	private static final int TAG = fit( 12, 20 ), EACH = fit( 11, 16 );
+
 	private static class Hot {
 		float x, y, w, h;
 		Runnable does;
@@ -107,11 +112,20 @@ public class WndFacility extends Window {
 			GearSheet.Flat others = new GearSheet.Flat( Messages.get( this, "all" ), false, () -> go( null ) );
 			others.setRect( 0, top + h + 4, w, GearSheet.FLAT_H );
 			add( others );
+			//(a low screen: what builds it stays in sight, beside the other, however much stands above)
+			if (raise != null){
+				others.setRect( 0, top + h + 4, (w - 4) / 2, GearSheet.FLAT_H );
+				raise.setRect( others.right() + 4, top + h + 4, w - others.right() - 4, GearSheet.FLAT_H );
+				raise.enable( Hideout.ready( at ) );
+				add( raise );
+			}
 		}
 	}
 
 	private void fill(){
 		in = new Component();
+		if (raise != null) raise.destroy();
+		raise = null;
 		hot.clear();
 		y = 0;
 		if (at == null) list(); else facility();
@@ -128,15 +142,16 @@ public class WndFacility extends Window {
 	private void list(){
 		for (Facility f : Facility.values()){
 			if (f == Facility.DOOR && Hideout.level( f ) > 0) continue;
-			GearSheet.box( in, 0, y, w, 16, RimPatch.EDGE_DIM, 0xFF16181A );
-			RenderedTextBlock n = RimPatch.label( in, f.title(), 5, y + 5, Hideout.level( f ) > 0 ? RimPatch.TEXT : RimPatch.LABEL );
-			pips( in, f, w < 140 ? 48 : 62, y + 6 );
+			GearSheet.box( in, 0, y, w, ROW, RimPatch.EDGE_DIM, 0xFF16181A );
+			int in5 = 5 + (ROW - 16) / 2;
+			RenderedTextBlock n = RimPatch.read( in, f.title(), 5, y + in5, Hideout.level( f ) > 0 ? RimPatch.TEXT : RimPatch.LABEL );
+			pips( in, f, fit( w < 140 ? 48 : 62, 90 ), y + in5 + 1 );
 			String s = Hideout.making( f ) != null && Hideout.madeIn( f ) > 0 ? Messages.get( this, "busy" )
 					: Hideout.ready( f ) ? Messages.get( this, Hideout.level( f ) > 0 ? "can_raise" : "can" ) : "";
-			RenderedTextBlock r = RimPatch.label( in, s, 0, 0, Hideout.ready( f ) ? GearSheet.BETTER : RimPatch.LABEL );
-			GearSheet.at( r, w - 5 - r.width(), y + 5 );
-			tap( 0, y, w, 16, () -> go( f ) );
-			y += 18;
+			RenderedTextBlock r = RimPatch.read( in, s, 0, 0, Hideout.ready( f ) ? GearSheet.BETTER : RimPatch.LABEL );
+			GearSheet.at( r, w - 5 - r.width(), y + in5 );
+			tap( 0, y, w, ROW, () -> go( f ) );
+			y += ROW + 2;
 		}
 		y -= 2;
 	}
@@ -154,6 +169,7 @@ public class WndFacility extends Window {
 		else words( Messages.get( this, at.key() + "_none" ), RimPatch.LABEL );
 
 		if (at == Facility.GEN && level > 0) fuel();
+		if (at == Facility.REST && level > 0) time();
 		if (at == Facility.LAB && level > 0){
 			head( Messages.get( this, "research" ) );
 			for (Study s : Study.values()) study( s );
@@ -172,8 +188,8 @@ public class WndFacility extends Window {
 	private void fuel(){
 		y += 3;
 		boolean on = Hideout.switchedOn();
-		RimPatch.label( in, Messages.get( this, "fuel", Hideout.fuel(), Hideout.tank() ), 0, y, RimPatch.TEXT );
-		RenderedTextBlock p = RimPatch.label( in, Messages.get( this, Hideout.power() ? "power" : on ? "empty" : "off" ), 0, 0, Hideout.power() ? GearSheet.BETTER : BAD );
+		RimPatch.read( in, Messages.get( this, "fuel", Hideout.fuel(), Hideout.tank() ), 0, y, RimPatch.TEXT );
+		RenderedTextBlock p = RimPatch.read( in, Messages.get( this, Hideout.power() ? "power" : on ? "empty" : "off" ), 0, 0, Hideout.power() ? GearSheet.BETTER : BAD );
 		GearSheet.at( p, w - p.width(), y );
 		y += LINE;
 		int n = Math.max( 1, Hideout.tank() ), each = (w - (n - 1)) / n;
@@ -189,6 +205,21 @@ public class WndFacility extends Window {
 			again();
 		} );
 		y += BUTTON_H + 4;
+	}
+
+	private void time(){
+		y += 5;
+		boolean dark = com.shatteredpixel.shatteredpixeldungeon.Raid.dark(), free = !com.shatteredpixel.shatteredpixeldungeon.Quests.night();
+		RenderedTextBlock t = RimPatch.read( in, Messages.get( this, "outside", com.shatteredpixel.shatteredpixeldungeon.levels.HideoutLevel.state() ), 0, 0, RimPatch.TEXT );
+		GearSheet.at( t, 0, y + (BUTTON_H - t.height()) / 2 );
+		int half = (w - 3) / 2;
+		button( Messages.get( this, dark ? "till_day" : "till_night" ), half + 3, y, w - half - 3, free, () -> {
+			hide();
+			com.shatteredpixel.shatteredpixeldungeon.Raid.rest();
+			com.shatteredpixel.shatteredpixeldungeon.scenes.TimePasses.play( Messages.get( this, dark ? "day_came" : "night_came" ) );
+		} );
+		y += BUTTON_H + 4;
+		if (!free) words( Messages.get( this, "night_quest" ), RimPatch.LABEL );
 	}
 
 	private void recipe( Recipe r ){
@@ -235,7 +266,7 @@ public class WndFacility extends Window {
 		in.add( g );
 		if (state == null) button( button, w - SMALL_W - 3, top + 3, SMALL_W, ready, does );
 		else {
-			RenderedTextBlock s = RimPatch.label( in, state, 0, 0, open ? GearSheet.BETTER : DIM );
+			RenderedTextBlock s = RimPatch.read( in, state, 0, 0, open ? GearSheet.BETTER : DIM );
 			GearSheet.at( s, w - 5 - s.width(), top + 4 );
 		}
 		y += 2;
@@ -245,7 +276,7 @@ public class WndFacility extends Window {
 		float x = left;
 		for (Map.Entry<Object, Integer> e : takes.entrySet()){
 			int has = Hideout.has( e.getKey() );
-			RenderedTextBlock t = RimPatch.label( g, Hideout.one( e.getKey() ).name() + " " + Math.min( has, 99 ) + "/" + e.getValue(), 0, 0, !open ? DIM : has >= e.getValue() ? GOOD : BAD );
+			RenderedTextBlock t = RimPatch.read( g, Hideout.one( e.getKey() ).name() + " " + Math.min( has, 99 ) + "/" + e.getValue(), 0, 0, !open ? DIM : has >= e.getValue() ? GOOD : BAD );
 			if (x > left && x + t.width() > left + room){
 				x = left;
 				y += LINE;
@@ -286,20 +317,20 @@ public class WndFacility extends Window {
 		for (Map.Entry<Facility, Integer> e : p.first.entrySet()){
 			Facility f = e.getKey();
 			boolean there = Hideout.level( f ) >= e.getValue();
-			RenderedTextBlock t = RimPatch.label( in, f == Facility.DOOR ? Messages.get( this, "door_open" ) : f.title() + " " + e.getValue(), 0, 0, there ? GOOD : BAD );
+			RenderedTextBlock t = RimPatch.read( in, f == Facility.DOOR ? Messages.get( this, "door_open" ) : f.title() + " " + e.getValue(), 0, 0, there ? GOOD : BAD );
 			float bw = t.width() + 9;
 			if (x > 0 && x + bw > w){
 				x = 0;
-				y += 14;
+				y += TAG + 2;
 			}
 			in.remove( t );
-			GearSheet.box( in, x, y, bw, 12, there ? RimPatch.EDGE_DIM : 0xFF7A453D, 0xFF16181A );
+			GearSheet.box( in, x, y, bw, TAG, there ? RimPatch.EDGE_DIM : 0xFF7A453D, 0xFF16181A );
 			in.add( t );
-			GearSheet.at( t, x + 5, y + 3 );
-			if (!there) tap( x, y, bw, 12, () -> go( f ) );
+			GearSheet.at( t, x + 5, y + (TAG - 6) / 2 );
+			if (!there) tap( x, y, bw, TAG, () -> go( f ) );
 			x += bw + 3;
 		}
-		if (!p.first.isEmpty()) y += 16;
+		if (!p.first.isEmpty()) y += TAG + 4;
 
 		//the materials in two columns: name, and how many he has of how many
 		int cols = w >= 140 ? 2 : 1, i = 0;
@@ -307,25 +338,30 @@ public class WndFacility extends Window {
 		for (Map.Entry<Object, Integer> e : p.cost.entrySet()){
 			int has = Hideout.has( e.getKey() );
 			Item one = Hideout.one( e.getKey() );
-			float cx = Math.round( i % cols * (cw + 8) ), cy = y + i / cols * 11;
+			float cx = Math.round( i % cols * (cw + 8) ), cy = y + i / cols * EACH;
 			int color = has >= e.getValue() ? GOOD : BAD;
-			RimPatch.label( in, one.name(), cx, cy, color );
-			RenderedTextBlock n = RimPatch.label( in, Math.min( has, 99 ) + "/" + e.getValue(), 0, 0, color );
+			RimPatch.read( in, one.name(), cx, cy, color );
+			RenderedTextBlock n = RimPatch.read( in, Math.min( has, 99 ) + "/" + e.getValue(), 0, 0, color );
 			GearSheet.at( n, cx + cw - n.width(), cy );
-			tap( cx, cy - 2, cw, 11, () -> GameScene.show( new WndInfoItem( one ) ) );
+			tap( cx, cy - (EACH - 7) / 2, cw, EACH, () -> GameScene.show( new WndInfoItem( one ) ) );
 			i++;
 		}
-		y += (i + cols - 1) / cols * 11 + 3;
+		y += (i + cols - 1) / cols * EACH + 3;
 
 		ArrayList<String> opens = Hideout.opens( at, to );
 		if (!opens.isEmpty()) words( Messages.get( this, "opens", String.join( ", ", opens ) ), DIM );
 		y += 2;
 		String b = Messages.get( this, at == Facility.DOOR ? "do_open" : Hideout.level( at ) == 0 ? "do_build" : "do_raise" );
-		button( b, 0, y, w, Hideout.ready( at ), () -> {
+		Runnable builds = () -> {
 			Hideout.build( at );
 			Sample.INSTANCE.play( com.shatteredpixel.shatteredpixeldungeon.Assets.Sounds.UNLOCK, 0.6f ); //his own
 			again();
-		} );
+		};
+		if (com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.on()){
+			raise = new GearSheet.Flat( b, true, builds );
+			return;
+		}
+		button( b, 0, y, w, Hideout.ready( at ), builds );
 		y += BUTTON_H + 1;
 	}
 
@@ -335,7 +371,7 @@ public class WndFacility extends Window {
 		y += 5;
 		RimPatch.block( in, 0, y, w, 1, RimPatch.EDGE_DIM );
 		y += 5;
-		RimPatch.label( in, s, 0, y, RimPatch.BRIGHT );
+		RimPatch.read( in, s, 0, y, RimPatch.BRIGHT );
 		y += LINE + 2;
 	}
 
@@ -344,7 +380,7 @@ public class WndFacility extends Window {
 	}
 
 	private static float text( com.watabou.noosa.Group g, String s, float x, float y, float room, int color ){
-		RenderedTextBlock t = PixelScene.renderTextBlock( 6 );
+		RenderedTextBlock t = PixelScene.renderTextBlock( com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.fit( 6, 7 ) );
 		t.setHightlighting( false );
 		t.text( s, (int) room );
 		t.hardlight( color );
@@ -356,7 +392,7 @@ public class WndFacility extends Window {
 
 	private void button( String s, float x, float y, float bw, boolean ready, Runnable does ){
 		GearSheet.box( in, x, y, bw, BUTTON_H, ready ? 0xFFB9B49A : RimPatch.EDGE_DIM, ready ? 0xFF454C4B : 0xFF1A1C1D );
-		RenderedTextBlock t = RimPatch.label( in, s, 0, 0, ready ? RimPatch.BRIGHT : DIM );
+		RenderedTextBlock t = RimPatch.read( in, s, 0, 0, ready ? RimPatch.BRIGHT : DIM );
 		GearSheet.at( t, x + (bw - t.width()) / 2f, y + (BUTTON_H - t.height()) / 2f );
 		if (ready) tap( x, y, bw, BUTTON_H, () -> {
 			Sample.INSTANCE.play( com.shatteredpixel.shatteredpixeldungeon.Assets.Sounds.CLICK );

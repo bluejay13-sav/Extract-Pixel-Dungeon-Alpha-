@@ -281,8 +281,11 @@ public class LobbyLevel extends Level implements LiftLevel {
 			GLog.i( line );
 			return false;
 		}
-		if (transition.type != LevelTransition.Type.REGULAR_EXIT) return super.activateTransition( hero, transition );
 		if (locked) return false;
+		if (transition.type != LevelTransition.Type.REGULAR_EXIT){
+			com.shatteredpixel.shatteredpixeldungeon.scenes.Curtain.fall( () -> super.activateTransition( hero, transition ) );
+			return true;
+		}
 		beforeTransition();
 		InterlevelScene.curTransition = transition;
 		InterlevelScene.mode = InterlevelScene.Mode.DESCEND;

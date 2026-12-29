@@ -433,8 +433,7 @@ public class Hideout {
 		return true;
 	}
 
-	//rows of the store, six cells wide: 60, 120, 204 cells
-	private static final int[] ROWS = { 10, 10, 20, 34 };
+	private static final int[] ROWS = { 30, 30, 40, 54 };
 	public static int storeRows(){ return ROWS[level( STORE )]; }
 
 	//--- building

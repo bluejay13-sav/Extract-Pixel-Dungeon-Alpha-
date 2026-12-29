@@ -102,14 +102,19 @@ public class Eyes {
 
 	public static boolean spots( Char ch ){
 		Hero hero = Dungeon.hero;
-		if (hero == null || !Dungeon.level.heroFOV[ch.pos]) return false;
+		if (hero == null || !Dungeon.level.heroFOV[ch.pos] || overhead( ch )) return false;
 		return RecoilAim.glass() == null || Tactics.inSight( hero.pos, ch.pos, Tactics.bare() ) || see( ch ) > NOTHING;
+	}
+
+	public static boolean overhead( Char ch ){
+		return com.shatteredpixel.shatteredpixeldungeon.actors.buffs.AtWindow.of( ch ) != null && com.shatteredpixel.shatteredpixeldungeon.actors.buffs.AtWindow.blocks( Dungeon.hero.pos, ch.pos );
 	}
 
 	//how well the hero makes this one out
 	public static int see( Char ch ){
 		Hero hero = Dungeon.hero;
 		if (hero == null || ch == null || ch == hero || !Dungeon.level.farSight()) return CLEAR;
+		if (overhead( ch )) return NOTHING;
 		GunPart.Scope glass = RecoilAim.glass();
 		//(from high up they stand out against the street: actors.buffs.AtWindow.higher)
 		int up = com.shatteredpixel.shatteredpixeldungeon.actors.buffs.AtWindow.higher( hero );

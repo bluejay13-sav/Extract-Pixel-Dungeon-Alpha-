@@ -195,7 +195,9 @@ public class StreetLevel extends Level {
 			say( hero, Messages.get( StreetLevel.class, "gym_locked" ) );
 			return false;
 		}
-		return super.activateTransition( hero, transition );
+		if (locked) return false;
+		com.shatteredpixel.shatteredpixeldungeon.scenes.Curtain.fall( () -> super.activateTransition( hero, transition ) );
+		return true;
 	}
 
 	protected static void say( Hero hero, String line ){

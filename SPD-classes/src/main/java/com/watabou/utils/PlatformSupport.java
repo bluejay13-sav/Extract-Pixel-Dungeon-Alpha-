@@ -40,6 +40,9 @@ public abstract class PlatformSupport {
 	
 	public abstract void updateDisplaySize();
 
+	//Extract Pixel Dungeon: may the screen turn with the phone just now? Otherwise it stays as it is
+	public void mayTurn( boolean yes ){}
+
 	public boolean supportsFullScreen(){
 		return true; //default
 	}
@@ -74,6 +77,11 @@ public abstract class PlatformSupport {
 		} else {
 			Gdx.input.vibrate( millis );
 		}
+	}
+
+	//Extract Pixel Dungeon: is the sound heard through earphones, a headset or a speaker of its own, not through a phone's small one
+	public boolean earphones(){
+		return false;
 	}
 
 	public void setHonorSilentSwitch( boolean value ){

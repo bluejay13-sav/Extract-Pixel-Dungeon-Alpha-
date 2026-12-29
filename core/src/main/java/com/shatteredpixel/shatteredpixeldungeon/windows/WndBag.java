@@ -41,6 +41,7 @@ import com.shatteredpixel.shatteredpixeldungeon.items.EquipableItem;
 import com.watabou.noosa.audio.Sample;
 import com.watabou.noosa.PointerArea;
 import com.watabou.noosa.Camera;
+import com.watabou.noosa.Gizmo;
 import com.watabou.noosa.Group;
 import com.watabou.noosa.ScrollArea;
 import com.watabou.input.ScrollEvent;
@@ -112,6 +113,15 @@ public class WndBag extends WndTabbed {
 	//Extract Pixel Dungeon: equipment sits in its own row above the 5x5 bag grid, with a gap between them
 	protected static final int EQUIP_GAP	= 4;
 	
+	private final boolean touch = BagTouch.on();
+	private final boolean up = touch && com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.up();
+	//how high that strip is, and how much there is for each of the windows above this one
+	private int strip = 0, sideTall = 0;
+	private boolean bare = false;
+	//beside a box the equipment is narrow; beside a wide one what he carries is one column too
+	private int form = 0;
+	private static final int ALONE = 0, BESIDE = 1, COLUMNS = 2, DEAL = 3;
+
 	private ItemSelector selector;
 
 	private int nCols;
@@ -154,6 +164,7 @@ public class WndBag extends WndTabbed {
 		int windowWidth, windowHeight;
 		if (bag == Dungeon.hero.belongings.backpack){
 			slotWidth = slotHeight = GRID_SLOT;
+			if (touch && selector == null) form = form();
 			measureGear();
 			nCols = Belongings.Backpack.POCKET_COLS;
 			nRows = 1 + packRows();
@@ -180,10 +191,12 @@ public class WndBag extends WndTabbed {
 			}
 		}
 		if (bag == Dungeon.hero.belongings.backpack){
-			placeTitleText( Messages.get( WndBag.class, "equipment" ), 0, gearWidth );
-			RenderedTextBlock strong = RimPatch.label( this, Messages.get( WndBag.class, "strength", com.shatteredpixel.shatteredpixeldungeon.actors.hero.Strength.level(), com.shatteredpixel.shatteredpixeldungeon.actors.hero.Agility.level() ), 0, 0, RimPatch.LABEL );
-			strong.setPos( gearWidth - strong.width() - 3, -3 + (12 - strong.height()) / 2f );
-			PixelScene.align( strong );
+			if (form != DEAL && !up) placeTitleText( Messages.get( WndBag.class, "equipment" ), 0, gearWidth );
+			RenderedTextBlock strong = touch ? null : RimPatch.label( this, Messages.get( WndBag.class, "strength", com.shatteredpixel.shatteredpixeldungeon.actors.hero.Strength.level(), com.shatteredpixel.shatteredpixeldungeon.actors.hero.Agility.level() ), 0, 0, RimPatch.LABEL );
+			if (strong != null){
+				strong.setPos( gearWidth - strong.width() - 3, -3 + (12 - strong.height()) / 2f );
+				PixelScene.align( strong );
+			}
 			placeTitle( bag, belongingsLeft(), windowWidth );
 		} else {
 			placeTitle( bag, 0, windowWidth );
@@ -195,7 +208,8 @@ public class WndBag extends WndTabbed {
 
 		resize( windowWidth, windowHeight );
 		addDrag( windowWidth, windowHeight );
-		placeClose( this, windowWidth );
+		//(beside a box the cross is on that)
+		if (form == ALONE || up) placeClose( this, windowWidth );
 
 		int i = 1;
 		if (hasTabs()) for (Bag b : Dungeon.hero.belongings.getBags()) {
@@ -212,7 +226,7 @@ public class WndBag extends WndTabbed {
 		layoutTabs();
 
 		//Extract Pixel Dungeon: the carried-items window opens where it was last moved to
-		if (gridPack != null && savedOffset != null){
+		if (gridPack != null && savedOffset != null && !touch){
 			offset( savedOffset );
 			boundOffsetWithMargin( 2 );
 		}
@@ -253,7 +267,7 @@ public class WndBag extends WndTabbed {
 	//Extract Pixel Dungeon: the two frames, drawn instead of the window's own, which still says where the window is
 	private void placeFrames( int width, int height ){
 		chrome.visible = false;
-		int[][] insides = { { 0, gearWidth, height }, { belongingsLeft(), width, height } };
+		int[][] insides = form == DEAL || up ? new int[][]{ { 0, width, height } } : new int[][]{ { 0, gearWidth, height }, { belongingsLeft(), width, height } };
 		for (int[] inside : insides){
 			RimPatch frame = RimPatch.itemWindow();
 			frame.x = inside[0] - frame.marginLeft();
@@ -285,11 +299,24 @@ public class WndBag extends WndTabbed {
 		IconButton close = new IconButton( RimPatch.closeSign() ){
 			@Override
 			protected void onClick() {
-				w.onBackPressed();
+				crossed( w );
 			}
 		};
 		close.setRect( x, y, 12, 12 );
+		//(a thumb is wider than it)
+		if (BagTouch.on()) w.add( new PointerArea( x - 8, y - 6, 28, 21 ){
+			@Override
+			protected void onClick( PointerEvent event ){
+				crossed( w );
+			}
+		} );
 		w.add( close );
+	}
+
+	private static void crossed( Window w ){
+		if (w instanceof WndBag) ((WndBag) w).before = null;
+		if (w instanceof WndBag) ((WndBag) w).closeCard();
+		w.onBackPressed();
 	}
 
 	//left, width: where the frame's inside begins and ends
@@ -356,6 +383,11 @@ public class WndBag extends WndTabbed {
 			int far = gearWidth - SQUARE, low = topHeight + GEAR_GAP;
 			int gun1 = low + vestHeight + GEAR_GAP, gun2 = gun1 + gunHeight + GEAR_GAP;
 			int gunWidth = gunWidth(), beside = gunWidth + GEAR_GAP;
+			if (touch){
+				placeGearTouch( stuff );
+				placeBelongingsTouch( stuff );
+				return;
+			}
 			placeHero( far - GEAR_GAP, gun1 - GEAR_GAP );
 			placeEquip( EquipTarget.HEADSET, stuff.headset,                     "headset",  RimPatch.headset(), 0,   0,   SQUARE, topHeight );
 			placeEquip( EquipTarget.HELMET,  stuff.helmet,                     "helmet",   RimPatch.helmet(),  far, 0,   SQUARE, topHeight );
@@ -430,6 +462,15 @@ public class WndBag extends WndTabbed {
 		InventorySlot slot = new InventorySlot( item ){
 			@Override
 			protected void onClick() {
+				if (touch && gridPack != null && selector == null){
+					//(a quickslot holds what lies elsewhere)
+					tapped( item, item == null ? null : paneOf( item ), this, item == null || boxOf( item ) == null || item.isEquipped( Dungeon.hero ) && !hasPlates( item ) ? null : () -> {
+						openPack = openPack == item ? null : boxOf( item );
+						//(beside a box it is turned to at once: it had opened behind the box, unseen)
+						if (openPack != null) tab = BagTouch.PACK;
+					} );
+					return;
+				}
 				if (lastBag != item && !lastBag.contains(item) && !item.isEquipped(Dungeon.hero) && paneOf( item ) == null){
 
 					hide();
@@ -495,6 +536,7 @@ public class WndBag extends WndTabbed {
 
 			@Override
 			protected boolean onLongClick() {
+				if (touch && gridPack != null && selector == null) return false;
 				if (selector == null && item.defaultAction() != null) {
 					hide();
 					QuickSlotButton.set( item );
@@ -515,6 +557,331 @@ public class WndBag extends WndTabbed {
 		}
 
 		return slot;
+	}
+
+	//---- a phone: three places wide, four rows, as high as the screen allows; beside a box half as wide, five rows. What he carries in two columns: his pockets, the vest's and the safe pouch; the backpack's cells. Beside a wide box in one
+
+	static final int QUICK = 4;
+	private static final int NAMED = 10, APART = 4, COLUMN = 4, NARROW = 50; //pixels for a name over cells, between two blocks, cells of the left column, the narrow equipment
+
+	int tall(){ return up ? sideTall : height; }
+	boolean upright(){ return up; }
+	boolean alone(){ return form == ALONE; }
+	private int column(){ return 1 + spanWidth( COLUMN ) + (up ? (int) GameMath.gate( 2, PixelScene.uiCamera.width - chrome.marginHor() - 2 * spanWidth( COLUMN ) - 2, 6 ) : 5); }
+	private int packLeft(){ return belongingsLeft() + (oneColumn() ? 1 : column()); }
+	private boolean oneColumn(){ return !up && (form == COLUMNS || form == DEAL); }
+	boolean deals(){ return form == DEAL; }
+
+	//which of the three it has to be now
+	private static int form(){
+		if (openChest == null && openPack == null && openGun == null) return ALONE;
+		if (com.shatteredpixel.shatteredpixeldungeon.ui.PhoneControls.up()) return openChest instanceof Counter && openGun == null ? DEAL : BESIDE;
+		if (openChest instanceof Counter && openGun == null && 3 * 10 + 4 + MOST_PACK_COLS * (GRID_SLOT + SLOT_MARGIN) + 1 + WndPackView.widthOf( openChest, GRID_SLOT )
+				+ WndPackView.widthOf( openPack != null ? openPack : ((Counter) openChest).store, GRID_SLOT ) <= PixelScene.uiCamera.width - 2) return DEAL;
+		int cell = GRID_SLOT + SLOT_MARGIN, side = openGun != null ? 240 : openPack instanceof Vest ? 100 : 60;
+		if (openChest != null) side = Math.max( side, WndPackView.widthOf( openChest, GRID_SLOT ) );
+		if (openPack != null) side = Math.max( side, WndPackView.widthOf( openPack, GRID_SLOT ) );
+		int all = 10 + NARROW + FRAME_GAP + 2 * MOST_PACK_COLS * cell + 5 + FRAME_GAP + side;
+		return all + 2 > PixelScene.uiCamera.width ? COLUMNS : BESIDE;
+	}
+
+	private void placeGearTouch( Belongings stuff ){
+		int row = gunHeight, down = row + GEAR_GAP;
+		if (up && bare) return;
+		if (up){
+			com.watabou.noosa.Group was = slotsIn;
+			int x = 0, y = 0;
+			if (form == DEAL){
+				slotsIn = carried;
+				x = 1;
+				y = gearTop();
+				over( Messages.get( WndBag.class, "equipment" ), x, y, gearWidth );
+			}
+			int all = gearWidth - x, each = (all - 4 * GEAR_GAP) / 5, half = (all - GEAR_GAP) / 2, last = 4 * (each + GEAR_GAP);
+			placeEquip( EquipTarget.HEADSET, stuff.headset, "headset", RimPatch.headset(), x, y, each, row );
+			placeEquip( EquipTarget.HELMET, stuff.helmet, "helmet", RimPatch.helmet(), x + each + GEAR_GAP, y, each, row );
+			placeEquip( EquipTarget.VEST, stuff.vest != null ? stuff.vest : stuff.armor, "vest_short", RimPatch.vest(), x + 2 * (each + GEAR_GAP), y, each, row );
+			placeEquip( EquipTarget.PACK, stuff.pack, "pack", RimPatch.pack(), x + 3 * (each + GEAR_GAP), y, each, row );
+			placeEquip( EquipTarget.HOLSTER, stuff.guns[Belongings.HOLSTER], "pistol", RimPatch.pistol(), x + last, y, all - last, row );
+			placeEquip( EquipTarget.GUN1, stuff.guns[Belongings.GUN1], "primary1", RimPatch.longGun(), x, y + down, half, row );
+			placeEquip( EquipTarget.GUN2, stuff.guns[Belongings.GUN2], "primary2", RimPatch.longGun(), x + all - half, y + down, half, row );
+			slotsIn = was;
+			return;
+		}
+		if (form != ALONE){
+			int half = (gearWidth - GEAR_GAP) / 2, x = 0, y = 0;
+			com.watabou.noosa.Group was = slotsIn;
+			if (form == DEAL){
+				slotsIn = carried;
+				x = 1;
+				y = gearTop();
+				over( Messages.get( WndBag.class, "equipment" ), x, y, gearWidth );
+			}
+			int right = x + gearWidth - half;
+			placeEquip( EquipTarget.HEADSET, stuff.headset, "headset", RimPatch.headset(), x, y, half, row );
+			placeEquip( EquipTarget.HELMET, stuff.helmet, "helmet", RimPatch.helmet(), right, y, half, row );
+			placeEquip( EquipTarget.VEST, stuff.vest != null ? stuff.vest : stuff.armor, "vest_short", RimPatch.vest(), x, y + down, half, row );
+			placeEquip( EquipTarget.PACK, stuff.pack, "pack", RimPatch.pack(), right, y + down, half, row );
+			placeEquip( EquipTarget.GUN1, stuff.guns[Belongings.GUN1], "primary1", RimPatch.longGun(), x, y + 2 * down, gearWidth, row );
+			placeEquip( EquipTarget.GUN2, stuff.guns[Belongings.GUN2], "primary2", RimPatch.longGun(), x, y + 3 * down, gearWidth, row );
+			placeEquip( EquipTarget.HOLSTER, stuff.guns[Belongings.HOLSTER], "pistol", RimPatch.pistol(), x, y + 4 * down, gearWidth, row );
+			slotsIn = was;
+			return;
+		}
+		int third = (gearWidth - 2 * GEAR_GAP) / 3, two = 2 * third + GEAR_GAP, far = gearWidth - third;
+		placeEquip( EquipTarget.HEADSET, stuff.headset, "headset", RimPatch.headset(), 0, 0, third, row );
+		placeEquip( EquipTarget.HELMET, stuff.helmet, "helmet", RimPatch.helmet(), third + GEAR_GAP, 0, third, row );
+		placeEquip( EquipTarget.VEST, stuff.vest != null ? stuff.vest : stuff.armor, "vest", RimPatch.vest(), far, 0, third, row + down );
+		placeEquip( EquipTarget.GUN1, stuff.guns[Belongings.GUN1], "primary1", RimPatch.longGun(), 0, down, two, row );
+		placeEquip( EquipTarget.GUN2, stuff.guns[Belongings.GUN2], "primary2", RimPatch.longGun(), 0, 2 * down, two, row );
+		placeEquip( EquipTarget.HOLSTER, stuff.guns[Belongings.HOLSTER], "pistol", RimPatch.pistol(), far, 2 * down, third, row );
+		placeEquip( EquipTarget.PACK, stuff.pack, "pack", RimPatch.pack(), far, 3 * down, third, row );
+		int y = TITLE_HEIGHT + 3 * down;
+		RimPatch.block( this, 0, y, two, row, 0x9024282A );
+		Image hero = HeroSprite.avatar( Dungeon.hero );
+		hero.scale.set( Math.max( 1, Math.min( 3, (int)((row - 3) / hero.height) ) ) );
+		hero.x = 5;
+		hero.y = y + row - 2 - hero.height();
+		PixelScene.align( hero );
+		RimPatch.block( this, 4, y + row - 3, hero.width() + 2, 2, 0x59000000 );
+		add( hero );
+		RenderedTextBlock t = RimPatch.label( this, Messages.get( WndBag.class, "strength", com.shatteredpixel.shatteredpixeldungeon.actors.hero.Strength.level(), com.shatteredpixel.shatteredpixeldungeon.actors.hero.Agility.level() ).replace( " · ", "\n" ), 0, 0, RimPatch.LABEL );
+		t.setPos( hero.x + hero.width() + 6, y + (row - t.height()) / 2f );
+		PixelScene.align( t );
+	}
+
+	private void placeBelongingsTouch( Belongings stuff ){
+		slotsIn = carried;
+		areaLeft[Belongings.Backpack.POCKETS] = belongingsLeft() + 1;
+		areaLeft[Belongings.Backpack.PACK] = packLeft();
+		areaTop[Belongings.Backpack.POCKETS] = TITLE_HEIGHT + NAMED;
+		areaTop[Belongings.Backpack.PACK] = TITLE_HEIGHT + packTop();
+		placeGrid( stuff.backpack );
+		if (stuff.pack != null) over( Messages.titleCase( stuff.pack.name() ), packLeft(), packTop(), spanWidth( MOST_PACK_COLS ) );
+	}
+
+	//a name over cells that begin here
+	private void over( String name, int x, int top, int most ){
+		RenderedTextBlock t = RimPatch.label( carried, name, 0, 0, RimPatch.LABEL );
+		String s = name;
+		while (t.width() > most && s.length() > 1) t.text( (s = s.substring( 0, s.length() - 1 ).trim()) + "…" );
+		t.setPos( x + 1, TITLE_HEIGHT + top - 1 - t.height() );
+		PixelScene.align( t );
+	}
+
+	//---- the right side: the box he has open or the bag in it, one at a time
+
+	static int tab = BagTouch.BOX;
+
+	java.util.ArrayList<Integer> tabs(){
+		java.util.ArrayList<Integer> l = new java.util.ArrayList<>();
+		if (chestWnd != null) l.add( BagTouch.BOX );
+		if (packWnd != null) l.add( BagTouch.PACK );
+		return l;
+	}
+
+	String tabName( int t ){
+		return Messages.titleCase( (t == BagTouch.BOX ? chestWnd.bag : packWnd.bag).containerName() );
+	}
+
+	int tabNow(){ return tab; }
+
+	void turnTo( int t ){
+		closeCard();
+		tab = t;
+		showTab();
+	}
+
+	//shows that of the right side which is chosen, and puts all of it in the middle of the screen; what has no room goes over the left edge
+	private void showTab(){
+		if (!touch || gridPack == null) return;
+		if (openChest == null || openPack == null) tab = openPack != null ? BagTouch.PACK : BagTouch.BOX;
+		WndPackView now = tab == BagTouch.BOX && chestWnd != null || packWnd == null ? chestWnd : packWnd;
+		for (WndPackView w : new WndPackView[]{ chestWnd, packWnd }) if (w != null) w.visible = w.active = w == now || form == DEAL;
+		float z = camera.zoom, wide = PixelScene.uiCamera.width;
+		if (up){
+			float low = PixelScene.uiCamera.height - insets().bottom - 2 - chrome.height;
+			offset( Math.round( (wide - chrome.width) / 2 - (camera.x / z - xOffset) ), Math.round( low - (camera.y / z - yOffset) ) );
+			float y = camera.y;
+			if (form == DEAL && packWnd != null) y = above( packWnd, y );
+			if (form == DEAL && chestWnd != null) above( chestWnd, y );
+			else if (now != null) above( now, y );
+			standGun( gunWnd );
+			return;
+		}
+		int all = chromeWidth(), most = all;
+		for (WndPackView w : new WndPackView[]{ chestWnd, packWnd }) if (w != null) most = Math.max( most, all + 2 + w.chromeWidth() );
+		if (form == DEAL && chestWnd != null && packWnd != null) most = all + 2 + chestWnd.chromeWidth() + 2 + packWnd.chromeWidth();
+		if (gunWnd != null) most = Math.max( most, all + 2 + gunWnd.chromeWidth() );
+		float home = camera.x / z - xOffset, left = most > wide - 4 ? wide - 2 - most : (wide - most) / 2;
+		float top = camera.y / z - yOffset;
+		offset( Math.round( left - home ), Math.round( (PixelScene.uiCamera.height - chrome.height) / 2 - top ) );
+		if (form == DEAL && chestWnd != null && packWnd != null){
+			chestWnd.standAt( camera.x + Math.round( (width + FRAME_GAP) * z ), camera.y );
+			packWnd.standAt( chestWnd.camera.x + Math.round( (chestWnd.chromeWidth() + 2) * z ), camera.y );
+		} else if (now != null) now.standAt( camera.x + Math.round( (width + FRAME_GAP) * z ), camera.y );
+	}
+
+	//(upright) this window with its lower edge just over that height of the screen; its own upper edge
+	private float above( Window w, float y ){
+		float z = camera.zoom, x = Math.round( (PixelScene.uiCamera.width - w.camera.width) / 2f ) * z;
+		y -= (w.camera.height + 2) * z;
+		w.offset( w.getOffset().x + Math.round( (x - w.camera.x) / z ), w.getOffset().y + Math.round( (y - w.camera.y) / z ) );
+		return y;
+	}
+
+	void standGun( Window w ){
+		if (w == null) return;
+		above( w, camera.y );
+		//(a short phone: its title stays on the screen)
+		float out = insets().top + 1 - w.camera.y / camera.zoom;
+		if (out > 0) w.offset( w.getOffset().x, w.getOffset().y + (int) Math.ceil( out ) );
+	}
+
+	private static com.watabou.utils.RectF insets(){
+		return Game.platform.getSafeInsets( com.watabou.utils.PlatformSupport.INSET_ALL ).scale( 1f / PixelScene.uiCamera.zoom );
+	}
+
+	//what there is of the height, shared out: as much as each needs, or else the same for all that need more
+	private static int[] share( int all, int... needs ){
+		int[] got = new int[needs.length];
+		int left = needs.length;
+		boolean more = true;
+		while (more && left > 0){
+			more = false;
+			for (int i = 0; i < needs.length; i++) if (got[i] == 0 && needs[i] <= all / left){
+				got[i] = Math.max( 1, needs[i] );
+				all -= got[i];
+				left--;
+				more = true;
+				if (left == 0) break;
+			}
+		}
+		for (int i = 0; i < needs.length; i++) if (got[i] == 0) got[i] = all / left;
+		return got;
+	}
+
+	//(upright) how much of his cells shows, with room above for what is open
+	private int viewUp(){
+		int own = contentHeight(), each = chrome.marginVer() + TITLE_HEIGHT;
+		int all = (int)(PixelScene.uiCamera.height - insets().top - insets().bottom) - 4 - each - strip;
+		if (form == ALONE) return Math.min( own, all );
+		if (form == DEAL){
+			int[] got = share( all - 2 * (each + 2), WndPackView.needs( openChest ), WndPackView.needs( ((Counter) openChest).store ), own );
+			sideTall = TITLE_HEIGHT + got[0];
+			storeTall = TITLE_HEIGHT + got[1];
+			return got[2];
+		}
+		if (openGun != null) return Math.min( own, Math.max( spanHeight( 3 ), all - 2 - WndGear.TALL ) );
+		int[] got = share( all - each - 2, Math.max( openChest == null ? 0 : WndPackView.needs( openChest ), openPack == null ? 0 : WndPackView.needs( openPack ) ), own );
+		sideTall = TITLE_HEIGHT + got[0];
+		return got[1];
+	}
+
+	private int storeTall = 0;
+	int tall( GridContainer box ){ return form == DEAL && box != openChest && up ? storeTall : tall(); }
+
+	//---- a tap
+
+	private BagTouch.Card card;
+
+	void closeCard(){
+		soon = null;
+		if (card == null) return;
+		if (card.parent != null) card.parent.remove( card );
+		card.destroy();
+		card = null;
+	}
+
+	//the thing the card was about when this press began: tapped once more, it goes
+	private Item before;
+	private static final float TWICE = 0.28f;
+	private Item soon;
+	private Runnable soonOpen;
+	private float soonIn;
+
+	//the card, beside the cell the thing lies in now
+	private void tell(){
+		Item item = soon;
+		soon = null;
+		if (item == null || gridSlots == null) return;
+		if (soonOpen != null && openPack != item && !dealing()){
+			Runnable opens = soonOpen;
+			soonOpen = null;
+			opens.run();
+			return;
+		}
+		InventorySlot at = null;
+		GridPane in = null;
+		for (InventorySlot s : gridSlots) if (s.item() == item) at = s;
+		for (EquipTarget t : equipTargets) if (t.equipped() == item) at = t.slot;
+		for (CarriedPane p : new CarriedPane[]{ pouchPane, vestPane }) if (p != null) for (InventorySlot s : p.slots) if (s.item() == item){ at = s; in = p; }
+		for (WndPackView p : new WndPackView[]{ chestWnd, packWnd }) if (p != null && p.visible) for (InventorySlot s : p.slots) if (s.item() == item){ at = s; in = p; }
+		if (at == null) return;
+		card = new BagTouch.Card( this, item, in, at, soonOpen );
+		Game.scene().addToFront( card );
+	}
+
+	void tapped( Item item, GridPane pane, InventorySlot slot, Runnable open ){
+		boolean again = item != null && before == item;
+		before = null;
+		if (item == null || item.name() == null || dragging()) return;
+		closeCard();
+		if (again){
+			sendTapped( item, pane );
+			return;
+		}
+		soon = item;
+		soonOpen = open;
+		soonIn = form == ALONE && useOf( item ) != null || sendWord( item, pane ) != null ? TWICE : 0;
+		if (soonIn <= 0) tell();
+	}
+
+	void sendTapped( Item item, GridPane pane ){
+		closeCard();
+		if (form == ALONE && useOf( item ) != null) use( item, useOf( item ) );
+		else if (sendWord( item, pane ) != null) quickMove( item, pane );
+	}
+
+	String useOf( Item item ){
+		String a = item.defaultAction();
+		if (a == null || item instanceof TestGun || item instanceof Rucksack || item instanceof com.shatteredpixel.shatteredpixeldungeon.items.guns.TestGrenade || item instanceof com.shatteredpixel.shatteredpixeldungeon.items.Pebble || dealing()) return null;
+		return WndUseItem.actionsOf( item ).contains( a ) ? a : null;
+	}
+
+	void use( Item item, String action ){
+		closeCard();
+		com.shatteredpixel.shatteredpixeldungeon.items.InBox.keep();
+		if (Dungeon.hero.isAlive() && com.shatteredpixel.shatteredpixeldungeon.items.InBox.atHand( item )){
+			if (!item.keepsBagOpen( action )) hide();
+			item.execute( Dungeon.hero, action );
+		}
+		Item.updateQuickslot();
+		refreshSoon();
+	}
+
+	void dropTapped( Item item, GridPane pane ){
+		closeCard();
+		if (drag != null) drag.drop( item, pane );
+	}
+
+	boolean dealing(){ return openChest instanceof Counter; }
+
+	//what the second tap does, or null: nothing
+	String sendWord( Item item, GridPane pane ){
+		if (item.hidden() || item == Dungeon.hero.belongings.pack) return null;
+		if (dealing()) return BagTouch.word( pane != null && pane.box() == openChest ? (((Counter) openChest).his( item ) ? "deal" : "back") : "deal" );
+		boolean his = pane == null || withHero( pane.box() ), worn = pane == null && item.isEquipped( Dungeon.hero );
+		boolean beside = openChest != null && (tab == BagTouch.BOX || openPack == null) || openPack != null && tab == BagTouch.PACK && pane != packWnd;
+		if (his && beside) return BagTouch.word( "put" );
+		if (worn) return BagTouch.word( "off" );
+		boolean free = Dungeon.hero.hands() && (item instanceof TestGun ? Dungeon.hero.belongings.freeGunSlot( item ) >= 0 : freePlace( item ));
+		return BagTouch.word( free ? "wear" : his ? "move" : "take" );
+	}
+
+	private boolean freePlace( Item item ){
+		if (Belongings.hasPlace( item ) || item instanceof Rucksack) for (EquipTarget t : equipTargets) if (t.equipped() == null && t.accepts( item )) return true;
+		return false;
 	}
 
 	//Extract Pixel Dungeon: one place of the equipment frame, in pixels under its title
@@ -542,7 +909,7 @@ public class WndBag extends WndTabbed {
 
 	//Extract Pixel Dungeon: where the inside of the right frame begins
 	private int belongingsLeft(){
-		return gearWidth + FRAME_GAP;
+		return form == DEAL || up ? 0 : gearWidth + FRAME_GAP;
 	}
 
 	//Extract Pixel Dungeon: the pockets and the backpack grid. Every item is one slot covering the cells it takes;
@@ -568,14 +935,17 @@ public class WndBag extends WndTabbed {
 		for (int x = 0; x < Belongings.Backpack.POCKET_COLS; x++){
 			WndPackView.frame( carried, cellLeft( Belongings.Backpack.POCKETS, x ), cellTop( Belongings.Backpack.POCKETS, 0 ), slotWidth, spanHeight( Belongings.Backpack.pocketDepth( x ) ) );
 		}
+		if (touch) over( Messages.get( WndBag.class, "pockets" ), belongingsLeft() + 1, NAMED, 999 );
+		else {
 		RenderedTextBlock pockets = RimPatch.label( carried, Messages.get( WndBag.class, "pockets" ), left + 1, 0, RimPatch.LABEL );
 		pockets.setPos( left + 1, TITLE_HEIGHT + (areaHeight( Belongings.Backpack.POCKETS ) - pockets.height()) / 2f );
 		PixelScene.align( pockets );
 		RimPatch.block( carried, left, TITLE_HEIGHT + packTop() - 4, carriedWidth() - left, 1, RimPatch.EDGE_DIM );
+		}
 		placePouch();
 		placeVest();
 		Rucksack worn = Dungeon.hero.belongings.pack;
-		if (worn != null){
+		if (worn != null && !touch){
 			int y = TITLE_HEIGHT + packTop() + PACK_HEIGHT + 3;
 			RenderedTextBlock name = RimPatch.label( carried, Messages.titleCase( worn.name() ), left + 1, y, RimPatch.TEXT );
 			name.maxWidth( LABEL_WIDTH - 2 );
@@ -625,7 +995,8 @@ public class WndBag extends WndTabbed {
 	private ColorBlock scrollThumb;
 
 	private void openCarried( int width, int height ){
-		carriedView = height - TITLE_HEIGHT;
+		carriedView = height - TITLE_HEIGHT - strip;
+		final int from = TITLE_HEIGHT + strip;
 		carried = new Group();
 		carried.camera = new Camera( 0, 0, width - belongingsLeft() + 2, carriedView, camera.zoom );
 		Camera.add( carried.camera );
@@ -633,7 +1004,7 @@ public class WndBag extends WndTabbed {
 		scroll = scrollGoal = rebuilding ? GameMath.gate( 0, lastScroll, maxScroll() ) : 0;
 		if (maxScroll() == 0) return;
 
-		add( new ScrollArea( belongingsLeft(), TITLE_HEIGHT, width - belongingsLeft(), carriedView ){
+		add( new ScrollArea( belongingsLeft(), from, width - belongingsLeft(), carriedView ){
 			{
 				blockLevel = NEVER_BLOCK;
 			}
@@ -644,9 +1015,9 @@ public class WndBag extends WndTabbed {
 			}
 		} );
 		final int x = width + 1;
-		RimPatch.block( this, x, TITLE_HEIGHT, 2, carriedView, 0xC00B0C0C );
-		scrollThumb = RimPatch.block( this, x, TITLE_HEIGHT, 2, thumbHeight(), 0xFF8A9092 );
-		add( new PointerArea( x - 1, TITLE_HEIGHT, 5, carriedView ){
+		RimPatch.block( this, x, from, 2, carriedView, 0xC00B0C0C );
+		scrollThumb = RimPatch.block( this, x, from, 2, thumbHeight(), 0xFF8A9092 );
+		add( new PointerArea( x - 1, from, 5, carriedView ){
 			private float held;
 			@Override
 			protected void onPointerDown( PointerEvent event ) {
@@ -656,7 +1027,7 @@ public class WndBag extends WndTabbed {
 			}
 			@Override
 			protected void onDrag( PointerEvent event ) {
-				scrollNow( (at( event ) - held - TITLE_HEIGHT) / (carriedView - thumbHeight()) * maxScroll() );
+				scrollNow( (at( event ) - held - from) / (carriedView - thumbHeight()) * maxScroll() );
 			}
 			private float at( PointerEvent event ){
 				return WndBag.this.camera.screenToCamera( (int)event.current.x, (int)event.current.y ).y;
@@ -672,6 +1043,12 @@ public class WndBag extends WndTabbed {
 	private void scrollNow( float y ){ scrollTo( y ); scroll = scrollGoal; }
 
 	//is this point of the screen over a window beside this one?
+	private int tabAt( PointF screen ){
+		if (!touch) return -1;
+		BagTouch.Tabs t = tab == BagTouch.BOX && chestWnd != null ? chestWnd.tabs : packWnd != null ? packWnd.tabs : null;
+		return t == null ? -1 : t.at( screen );
+	}
+
 	private boolean overSide( PointF screen ){
 		for (WndPackView w : new WndPackView[]{ packWnd, chestWnd }){
 			if (w != null && w.overWindow( w.camera.screenToCamera( (int)screen.x, (int)screen.y ) )) return true;
@@ -682,11 +1059,11 @@ public class WndBag extends WndTabbed {
 	//puts the camera where this window is, on whole pixels, so that the cells stay sharp
 	private void placeCarried(){
 		if (carried == null) return;
-		com.watabou.utils.Point p = camera.cameraToScreen( belongingsLeft() - 1, TITLE_HEIGHT );
+		com.watabou.utils.Point p = camera.cameraToScreen( belongingsLeft() - 1, TITLE_HEIGHT + strip );
 		carried.camera.x = p.x;
 		carried.camera.y = p.y;
 		carried.camera.scroll.set( belongingsLeft() - 1, TITLE_HEIGHT + Math.round( scroll ) );
-		if (scrollThumb != null) scrollThumb.y = TITLE_HEIGHT + Math.round( (carriedView - thumbHeight()) * scroll / maxScroll() );
+		if (scrollThumb != null) scrollThumb.y = TITLE_HEIGHT + strip + Math.round( (carriedView - thumbHeight()) * scroll / maxScroll() );
 		lastScroll = scroll;
 	}
 
@@ -694,10 +1071,10 @@ public class WndBag extends WndTabbed {
 		if (maxScroll() == 0) return;
 		if (dragging()){
 			PointF p = camera.screenToCamera( (int)drag.lastScreen.x, (int)drag.lastScreen.y );
-			if (p.x >= belongingsLeft() && p.x < chrome.x + chrome.width && p.y >= TITLE_HEIGHT && p.y < chrome.y + chrome.height && !overSide( drag.lastScreen )){
+			if (p.x >= belongingsLeft() && p.x < chrome.x + chrome.width && p.y >= TITLE_HEIGHT + strip && p.y < chrome.y + chrome.height && !overSide( drag.lastScreen )){
 				float step = HELD_SPEED * Math.min( Game.elapsed, 0.05f );
-				if (p.y < TITLE_HEIGHT + HELD_EDGE)                      scrollNow( scroll - step );
-				else if (p.y >= TITLE_HEIGHT + carriedView - HELD_EDGE)  scrollNow( scroll + step );
+				if (p.y < TITLE_HEIGHT + strip + HELD_EDGE)                      scrollNow( scroll - step );
+				else if (p.y >= TITLE_HEIGHT + strip + carriedView - HELD_EDGE)  scrollNow( scroll + step );
 			}
 		}
 		if (scroll != scrollGoal){
@@ -726,6 +1103,8 @@ public class WndBag extends WndTabbed {
 	@Override
 	public void destroy() {
 		super.destroy();
+		closeCard();
+		if (drag != null && drag.front != null && touch) drag.front.killAndErase();
 		if (carried != null) Camera.remove( carried.camera );
 	}
 
@@ -752,6 +1131,11 @@ public class WndBag extends WndTabbed {
 	private void placeVest(){
 		Vest vest = pocketVest();
 		if (vest == null) return;
+		if (touch){
+			over( Messages.titleCase( vest.name() ), belongingsLeft() + 1, vestTop(), spanWidth( COLUMN ) );
+			vestPane = new CarriedPane( vest, vest.pocketsFrom(), vestTop() - 1 );
+			return;
+		}
 		int left = belongingsLeft();
 		RimPatch.block( carried, left, TITLE_HEIGHT + vestTop() - 4, carriedWidth() - left, 1, RimPatch.EDGE_DIM );
 		RenderedTextBlock name = RimPatch.label( carried, Messages.titleCase( vest.name() ), left + 1, TITLE_HEIGHT + vestTop() + 2, RimPatch.TEXT );
@@ -762,6 +1146,11 @@ public class WndBag extends WndTabbed {
 	private void placePouch(){
 		com.shatteredpixel.shatteredpixeldungeon.items.gear.Pouch pouch = Dungeon.hero.belongings.pouch;
 		if (pouch == null) return;
+		if (touch){
+			over( Messages.get( WndBag.class, "pouch" ), belongingsLeft() + 1, pouchTop(), 999 );
+			pouchPane = new CarriedPane( pouch, 0, pouchTop() - 1 );
+			return;
+		}
 		int left = belongingsLeft();
 		RimPatch.block( carried, left, TITLE_HEIGHT + pouchTop() - 4, carriedWidth() - left, 1, RimPatch.EDGE_DIM );
 		RenderedTextBlock name = RimPatch.label( carried, Messages.get( WndBag.class, "pouch" ), left + 1, 0, RimPatch.LABEL );
@@ -795,7 +1184,7 @@ public class WndBag extends WndTabbed {
 
 		public GridContainer box(){ return box; }
 		public java.util.List<InventorySlot> slots(){ return slots; }
-		public int cellLeft( int cx, int cy ){ return areaLeft[Belongings.Backpack.PACK] + cx * (slotWidth + SLOT_MARGIN) + Math.round( box.rowShift( cy ) * (slotWidth + SLOT_MARGIN) ); }
+		public int cellLeft( int cx, int cy ){ return areaLeft[touch ? Belongings.Backpack.POCKETS : Belongings.Backpack.PACK] + cx * (slotWidth + SLOT_MARGIN) + Math.round( box.rowShift( cy ) * (slotWidth + SLOT_MARGIN) ); }
 		public int cellTop( int cy ){ return TITLE_HEIGHT + top + 1 + (cy - from) * (slotHeight + SLOT_MARGIN); }
 		public int spanWidth( int cells ){ return WndBag.this.spanWidth( cells ); }
 		public int spanHeight( int cells ){ return WndBag.this.spanHeight( cells ); }
@@ -807,7 +1196,7 @@ public class WndBag extends WndTabbed {
 
 		//is the point (coordinates of what he carries) over its cells?
 		boolean over( PointF p ){
-			int left = areaLeft[Belongings.Backpack.PACK];
+			int left = areaLeft[touch ? Belongings.Backpack.POCKETS : Belongings.Backpack.PACK];
 			return p.x >= left - SLOT_MARGIN && p.x < left + spanWidth( box.packCols() ) + SLOT_MARGIN
 					&& p.y >= cellTop( from ) - SLOT_MARGIN && p.y < cellTop( box.packRows() - 1 ) + slotHeight + SLOT_MARGIN;
 		}
@@ -816,7 +1205,7 @@ public class WndBag extends WndTabbed {
 	//moving items by dragging, over the whole window (not while the window is picking an item for
 	// something). Added last so it sees presses before the slots; it never swallows them.
 	private void addDrag( int width, int height ){
-		if (gridPack != null){
+		if (gridPack != null && !touch){
 			//dragging the title bar moves the window
 			add( new WindowMover( this, 0, 0, width, TITLE_HEIGHT, new Runnable() {
 				@Override
@@ -901,6 +1290,7 @@ public class WndBag extends WndTabbed {
 
 	//a click on an item: its window. A gun's stays open beside this one, and a second click closes it
 	void look( Item item ){
+		closeCard();
 		if (openChest instanceof Counter && openChest.contents().contains( item )){
 			Game.scene().addToFront( WndInfoItem.about( item ) );
 			return;
@@ -912,6 +1302,7 @@ public class WndBag extends WndTabbed {
 	//opens the inventory with the window of a carried backpack (its "open" action)
 	public static void showPack( GridContainer bag ){
 		if (!(INSTANCE instanceof WndBag) || INSTANCE.parent == null || ((WndBag) INSTANCE).gridPack == null){
+			openPack = bag;
 			WndBag w = new WndBag( Dungeon.hero.belongings.backpack );
 			openPack = bag;
 			GameScene.show( w );
@@ -926,8 +1317,33 @@ public class WndBag extends WndTabbed {
 	private WndPackView chestWnd;
 
 	//opens the inventory with a loot chest's window next to it (once the hero has opened the chest)
+	//---- a phone turned over: the scene is made anew (GameScene), and with it this one and what stands beside it
+
+	static WndBag open(){ return INSTANCE instanceof WndBag && INSTANCE.parent != null ? (WndBag) INSTANCE : null; }
+
+	public static boolean stands(){ return open() != null && open().selector == null; }
+
+	//(nothing in his hand, and no other window over it)
+	public static boolean mayTurn(){
+		WndBag w = open();
+		if (w == null || w.selector != null || w.drag != null && w.drag.dragging) return false;
+		for (com.watabou.noosa.Gizmo g : ((PixelScene) Game.scene()).windows()) if (g != w && g != w.packWnd && g != w.chestWnd && g != w.gunWnd) return false;
+		return true;
+	}
+
+	public static void again(){
+		INSTANCE = null;
+		rebuilding = instant = true;
+		WndBag w = new WndBag( Dungeon.hero.belongings.backpack );
+		GameScene.show( w );
+		rebuilding = false;
+		w.syncPackWindow();
+		instant = false;
+	}
+
 	public static void showChest( OpenBox chest ){
 		if (!(INSTANCE instanceof WndBag) || INSTANCE.parent == null || ((WndBag) INSTANCE).gridPack == null){
+			openChest = chest;
 			WndBag w = new WndBag( Dungeon.hero.belongings.backpack );
 			openPack = null;
 			openChest = chest;
@@ -941,6 +1357,8 @@ public class WndBag extends WndTabbed {
 	//(in the hideout) what is dealt with before somebody, with his store beside it
 	public static void showCounter( Counter counter ){
 		closeAll();
+		openChest = counter;
+		openPack = counter.store;
 		WndBag w = new WndBag( Dungeon.hero.belongings.backpack );
 		openChest = counter;
 		openPack = counter.store;
@@ -1004,7 +1422,7 @@ public class WndBag extends WndTabbed {
 	}
 	//works out again where the dragged item would go, after what lies under it has moved
 	void dragAgain(){
-		if (dragging()) drag.placeGhost( drag.lastScreen );
+		if (dragging()) drag.placeGhost( drag.fingerAt );
 	}
 
 	//(BayRaid: the time is up)
@@ -1086,6 +1504,8 @@ public class WndBag extends WndTabbed {
 			showLoad();
 		}
 		if (gridPack == null) return;
+		if (soon != null && (soonIn -= Game.elapsed) <= 0) tell();
+		if (touch && drag != null) drag.held();
 		updateScroll();
 		if (shownChanges != changes){
 			shownChanges = changes;
@@ -1093,6 +1513,7 @@ public class WndBag extends WndTabbed {
 		}
 
 		if (drag != null && drag.dragging()){
+			if (touch) drag.overTabs();
 			if ((freshNext -= Game.elapsed) <= 0){
 				freshNext = 0.1f;
 				drag.fresh();
@@ -1119,16 +1540,27 @@ public class WndBag extends WndTabbed {
 
 		if (openChest instanceof com.shatteredpixel.shatteredpixeldungeon.items.LootChest) ((com.shatteredpixel.shatteredpixeldungeon.items.LootChest) openChest).follow();
 
+		if (touch && selector == null && (form != form() || up && bare != (openGun != null))) rebuildPending = true;
 		if (rebuildPending || !sameItems( shownState, currentState() )){
 			rebuildPending = false;
 			rebuilding = true;
 			instant = true;
+			//(what was told about a thing, or is about to be, is there again)
+			final Item told = card != null ? card.item : soon;
+			final Runnable toldOpen = soonOpen;
+			final float toldIn = card != null ? 0 : soonIn;
 			WndBag rebuilt = new WndBag( lastBag, selector );
 			GameScene.show( rebuilt );
 			rebuilding = false;
+			rebuilt.rebuilt = true;
 			//the carried backpack's window is rebuilt in the same frame, so it never blinks out
 			rebuilt.syncPackWindow();
 			instant = false;
+			if (told != null && touch){
+				rebuilt.soon = told;
+				rebuilt.soonOpen = toldOpen;
+				rebuilt.soonIn = toldIn;
+			}
 			return;
 		}
 
@@ -1145,6 +1577,11 @@ public class WndBag extends WndTabbed {
 	private void syncPackWindow(){
 		WndPackView packBefore = packWnd, chestBefore = chestWnd;
 		syncBoxes();
+		if (touch && (packWnd != packBefore || chestWnd != chestBefore)){
+			//(what has just been opened is shown; built anew, what was shown before)
+			if (!rebuilt) tab = packWnd != packBefore && packWnd != null && !(openChest instanceof Counter) ? BagTouch.PACK : chestWnd != chestBefore && chestWnd != null ? BagTouch.BOX : tab;
+		}
+		rebuilt = false;
 		//in front of them all
 		if (gunWnd != null && (gunWnd.item != openGun || gunWnd.stale() || packWnd != null && packWnd != packBefore || chestWnd != null && chestWnd != chestBefore)){
 			gunWnd.hide();
@@ -1155,6 +1592,20 @@ public class WndBag extends WndTabbed {
 			GameScene.show( gunWnd );
 			gunWnd.settle();
 		}
+		//(on a phone what he carries makes room for the gun's window: a part is drawn from the one to the other)
+		int now = (chestWnd == null ? 0 : System.identityHashCode( chestWnd )) + (packWnd == null ? 0 : System.identityHashCode( packWnd )) + (gunWnd == null ? 0 : 1);
+		if (touch && placedFor != now){
+			placedFor = now;
+			showTab();
+		}
+	}
+
+	private boolean rebuilt = false;
+	private int placedFor = -1;
+
+	//(the old camp's is wider than an upright screen)
+	private int cellOf( GridContainer box ){
+		return up && box.packCols() > MOST_PACK_COLS * 2 ? Math.min( slotWidth, (gearWidth - 5) / box.packCols() - SLOT_MARGIN ) : slotWidth;
 	}
 
 	private void syncBoxes(){
@@ -1178,7 +1629,9 @@ public class WndBag extends WndTabbed {
 				instant = before;
 				packWnd = null;
 			}
-			if (openChest instanceof CampStorage){
+			if (touch){
+				//(showTab)
+			} else if (openChest instanceof CampStorage){
 				moveTo( savedStorageOffset != null ? savedStorageOffset
 						: new com.watabou.utils.Point( -(WndPackView.widthOf( openChest, slotWidth ) + chrome.marginHor() + 2) / 2, 0 ) );
 				//on a screen too narrow for the pair the equipment goes over the edge, so that the belongings stay in sight
@@ -1190,15 +1643,15 @@ public class WndBag extends WndTabbed {
 			} else {
 				makeRoom( openChest );
 			}
-			chestWnd = new WndPackView( this, openChest, slotWidth, slotHeight, getOffset(), chromeWidth() );
+			chestWnd = new WndPackView( this, openChest, cellOf( openChest ), cellOf( openChest ), touch ? new com.watabou.utils.Point() : getOffset(), chromeWidth() );
 			GameScene.show( chestWnd );
 		}
 		if (openPack != null && packWnd == null && canShow){
 			if (chestWnd != null){
-				packWnd = new WndPackView( this, openPack, slotWidth, slotHeight, chestWnd.getOffset(), chestWnd.chromeWidth() );
+				packWnd = new WndPackView( this, openPack, cellOf( openPack ), cellOf( openPack ), chestWnd.getOffset(), chestWnd.chromeWidth() );
 			} else {
 				makeRoom( openPack );
-				packWnd = new WndPackView( this, openPack, slotWidth, slotHeight, getOffset(), chromeWidth() );
+				packWnd = new WndPackView( this, openPack, cellOf( openPack ), cellOf( openPack ), touch ? new com.watabou.utils.Point() : getOffset(), chromeWidth() );
 			}
 			GameScene.show( packWnd );
 		}
@@ -1208,6 +1661,7 @@ public class WndBag extends WndTabbed {
 	private boolean movedAside;
 
 	private void makeRoom( GridContainer box ){
+		if (touch) return;
 		if (WndPackView.wasMoved( box )) return;
 		int left = (int)(camera.x / camera.zoom);
 		int over = left + chromeWidth() + 2 + spanWidth( box.packCols() ) + chrome.marginHor() + 2 - (int)PixelScene.uiCamera.width;
@@ -1224,6 +1678,7 @@ public class WndBag extends WndTabbed {
 
 	private void moveBack(){
 		movedAside = false;
+		if (touch) return;
 		moveTo( savedOffset );
 	}
 
@@ -1273,6 +1728,24 @@ public class WndBag extends WndTabbed {
 	private int gunWidth(){ return gearWidth - SQUARE - GEAR_GAP; }
 
 	private void measureGear(){
+		if (up){
+			gearWidth = column() + spanWidth( MOST_PACK_COLS ) + 1;
+			gunHeight = topHeight = 30;
+			vestHeight = 2 * gunHeight;
+			//(beside a gun's window, which takes most of the height, only the cells: what goes on it is among them)
+			bare = openGun != null;
+			strip = form == DEAL || bare ? 0 : 2 * (gunHeight + GEAR_GAP);
+			return;
+		}
+		if (touch){
+			int rows = form == ALONE ? 4 : 5;
+			//(an older phone, 16:9: room beside it to press on, to close it)
+			gearWidth = form == ALONE ? (int) GameMath.gate( 100, PixelScene.uiCamera.width - 218, 128 ) : form == DEAL ? spanWidth( MOST_PACK_COLS ) : NARROW;
+			if (form == DEAL) gunHeight = topHeight = 30;
+			else gunHeight = topHeight = (Math.min( 4 * 44 + 3*GEAR_GAP, (int)PixelScene.uiCamera.height - chrome.marginVer() - TITLE_HEIGHT - 2 ) - (rows - 1) * GEAR_GAP) / rows;
+			vestHeight = 2 * gunHeight;
+			return;
+		}
 		int spareW = (int)PixelScene.uiCamera.width - 12 - FRAME_GAP - (LABEL_WIDTH + MOST_PACK_COLS * (GRID_SLOT + SLOT_MARGIN) - SLOT_MARGIN);
 		//the widest only where a box's window still fits next to both frames
 		gearWidth = PixelScene.uiCamera.width >= 398 ? 132 : spareW >= 116 ? 116 : 100;
@@ -1312,23 +1785,39 @@ public class WndBag extends WndTabbed {
 
 	//size of the carried-items window
 	private int carriedWidth(){
+		if (touch) return packLeft() + spanWidth( Math.max( MOST_PACK_COLS, packCols() ) ) + 1;
 		return belongingsLeft() + LABEL_WIDTH + spanWidth( Math.max( MOST_PACK_COLS, packCols() ) );
 	}
-	private int pouchTop(){ return packTop() + packHeight() + PACK_AIR; }
-	private int vestTop(){ return spanHeight( Belongings.Backpack.POCKET_ROWS ) + 2 + PACK_AIR; }
+	private int pouchTop(){ return !touch ? packTop() + packHeight() + PACK_AIR : oneColumn() ? packTop() + spanHeight( packRows() ) + APART + NAMED : underVest(); }
+	//(before somebody) what he wears, under all he carries
+	private int gearTop(){
+		com.shatteredpixel.shatteredpixeldungeon.items.gear.Pouch pouch = Dungeon.hero.belongings.pouch;
+		int y = pouch == null ? pouchTop() : pouchTop() + spanHeight( pouch.packRows() ) + APART + NAMED;
+		return up ? Math.max( y, packTop() + spanHeight( packRows() ) + APART + NAMED ) : y;
+	}
+	//(a phone) where the pockets' column goes on under the vest's
+	private int underVest(){
+		Vest vest = pocketVest();
+		return vestTop() + (vest == null ? 0 : spanHeight( vest.packRows() - vest.pocketsFrom() ) + APART + NAMED);
+	}
+	private int vestTop(){ return touch ? NAMED + spanHeight( Belongings.Backpack.POCKET_ROWS ) + APART + NAMED : spanHeight( Belongings.Backpack.POCKET_ROWS ) + 2 + PACK_AIR; }
 	private int packHeight(){ return Math.max( spanHeight( packRows() ), PACK_HEIGHT + (Dungeon.hero.belongings.pack != null ? NAME_ROOM : 0) ); }
 	private int packTop(){
 		Vest vest = pocketVest();
+		if (touch) return oneColumn() ? underVest() : NAMED;
 		return vestTop() + (vest == null ? 0 : spanHeight( vest.packRows() - vest.pocketsFrom() ) + 2 + PACK_AIR);
 	}
 	//of all he carries: the pockets, the vest's, the backpack's place with its name under it, and its grid
 	private int contentHeight(){
 		com.shatteredpixel.shatteredpixeldungeon.items.gear.Pouch pouch = Dungeon.hero.belongings.pouch;
+		if (form == DEAL) return gearTop() + (up ? 2 : 5) * (gunHeight + GEAR_GAP) + 1;
+		if (touch) return Math.max( pouch == null ? pouchTop() - APART - NAMED : pouchTop() + spanHeight( pouch.packRows() ), packTop() + spanHeight( packRows() ) ) + 1;
 		return packTop() + packHeight() + (pouch == null ? 0 : PACK_AIR + spanHeight( pouch.packRows() ) + 2);
 	}
 	private int carriedHeight(){
+		if (up) return TITLE_HEIGHT + strip + viewUp();
 		int most = (int)PixelScene.uiCamera.height - chrome.marginVer() - TITLE_HEIGHT;
-		return TITLE_HEIGHT + Math.max( topHeight + vestHeight + 2*gunHeight + 3*GEAR_GAP, Math.min( most, contentHeight() ) );
+		return TITLE_HEIGHT + Math.max( form == DEAL ? 0 : touch ? (form == ALONE ? 4 : 5) * (gunHeight + GEAR_GAP) - GEAR_GAP : topHeight + vestHeight + 2*gunHeight + 3*GEAR_GAP, Math.min( most, contentHeight() ) );
 	}
 
 	//only if he carries one of SPD's bags as well (seeds, scrolls, ...)
@@ -1362,6 +1851,11 @@ public class WndBag extends WndTabbed {
 		private static final int LOAD  = 7; //rounds onto a magazine (Magazine.fill), or a magazine onto a gun (MagGun.reload), that fit
 		private static final int DROP  = 8; //outside the windows: onto the floor
 		private static final int PART  = 9; //(from) a place of the gun whose window is open
+		//(a phone) the finger that holds it: another one turns it; where it is (lastScreen: where the picture is), and how he has turned it (rotated: it may be turned to go in)
+		private PointerEvent finger;
+		private PointF fingerAt = new PointF();
+		private boolean turned;
+		private Group front;
 		private TestGun partGun;
 		private int partPlace;
 		private RenderedTextBlock count; //rounds in the magazine he holds, while they go in
@@ -1422,7 +1916,7 @@ public class WndBag extends WndTabbed {
 
 		//is the point of the screen on this slot, where it can be seen?
 		private boolean hits( InventorySlot s, PointF screen ){
-			return s.camera().hitTest( screen.x, screen.y ) && inside( s, at( s, screen ) );
+			return s.isVisible() && s.camera().hitTest( screen.x, screen.y ) && inside( s, at( s, screen ) );
 		}
 
 		private boolean overCarried( PointF screen ){
@@ -1450,6 +1944,8 @@ public class WndBag extends WndTabbed {
 
 		void pressedPart( PointerEvent event, TestGun gun, int place, Item part ){
 			if (dragging) return;
+			finger = event;
+			closeCard();
 			fromWnd = null;
 			fromBox = null;
 			fingerY = -1;
@@ -1468,17 +1964,30 @@ public class WndBag extends WndTabbed {
 				rotate();
 				return;
 			}
+			if (touch){
+				if (finger != null && slot != null && finger != event) return;
+				finger = event;
+				heldFor = speed = 0;
+				lastY = -1;
+				before = card == null ? soon : card.item;
+				closeCard();
+			}
 			slot = null;
 			fromWnd = null;
 			fromBox = null;
 			dragging = false;
 			fingerY = -1;
+			scrolls = null;
 			downScreen = new PointF( event.current.x, event.current.y );
 
 			if (inWindow != null){
 				if (inWindow != packWnd && inWindow != chestWnd) return;
 				PointF p = local( inWindow, downScreen );
 				if (!inWindow.overGrid( p )) return;
+				if (touch){
+					scrolls = inWindow;
+					fingerY = downScreen.y;
+				}
 				p = inWindow.toGrid( p );
 				for (InventorySlot s : inWindow.slots){
 					if (inside( s, p )){
@@ -1526,7 +2035,37 @@ public class WndBag extends WndTabbed {
 			if (chestWnd != null && chestWnd.parent == null) chestWnd = null;
 		}
 
+		private WndPackView scrolls = null;
+
+		private static final float HOLD = 0.22f;
+		private float heldFor = 0;
+		//pixels of the interface a second, for the cells to run on a little when the finger leaves
+		private float speed = 0, lastY = -1;
+
+		private boolean scrollsHere(){
+			if (from == PART) return false;
+			if (from == BAG && fromWnd instanceof WndPackView) return ((WndPackView) fromWnd).maxScroll() > 0;
+			return (from != EQUIP || form == DEAL) && maxScroll() > 0;
+		}
+
+		//every frame
+		void held(){
+			if (finger == null) return;
+			if (slot == null){
+				if (fingerY < 0) return;
+				if (lastY >= 0 && Game.elapsed > 0) speed += ((lastY - fingerY) / camera.zoom / Game.elapsed - speed) * Math.min( 1, Game.elapsed * 20 );
+				lastY = fingerY;
+				return;
+			}
+			if (dragging || slot.parent == null || slot.item() == null || !touch || (heldFor += Game.elapsed) < HOLD || from == PART) return;
+			forgetClosed();
+			closeCard();
+			startDrag();
+			placeGhost( new PointF( finger.current.x, finger.current.y ) );
+		}
+
 		void moved( PointerEvent event ){
+			if (touch && event != finger) return;
 			if (WndBag.this.parent == null || slot != null && slot.parent == null){
 				slot = null;
 				dragging = false;
@@ -1535,7 +2074,10 @@ public class WndBag extends WndTabbed {
 			forgetClosed();
 			PointF screen = new PointF( event.current.x, event.current.y );
 			if (slot == null){
-				if (fingerY >= 0){
+				if (scrolls != null){
+					scrolls.scrollBy( (fingerY - screen.y) / camera.zoom );
+					fingerY = screen.y;
+				} else if (fingerY >= 0){
 					scrollNow( scroll + (fingerY - screen.y) / camera.zoom );
 					fingerY = screen.y;
 				}
@@ -1543,11 +2085,51 @@ public class WndBag extends WndTabbed {
 			}
 
 			if (!dragging){
-				if (PointF.distance( local( WndBag.this, screen ), local( WndBag.this, downScreen ) ) < START_DISTANCE) return;
+				if (PointF.distance( local( WndBag.this, screen ), local( WndBag.this, downScreen ) ) < (touch ? 5 : START_DISTANCE)) return;
+				if (touch && Math.abs( screen.y - downScreen.y ) > Math.abs( screen.x - downScreen.x ) && scrollsHere()){
+					slot.cancelPress();
+					slot = null;
+					scrolls = fromWnd instanceof WndPackView ? (WndPackView) fromWnd : null;
+					fingerY = screen.y;
+					speed = 0;
+					return;
+				}
 				startDrag();
 			}
 
 			placeGhost( screen );
+		}
+
+		private static final int BIN = 0xFF4A2B26, BIN_ON = 0xFF9C4A38;
+		private ColorBlock bin, binOn;
+		private RenderedTextBlock binWord;
+
+		private boolean mayDrop(){
+			return (Dungeon.hero.hands() || from != EQUIP && Dungeon.hero.canHandleMag()) && !(openChest instanceof Counter);
+		}
+
+		private void placeBin(){
+			PointF at = PixelScene.uiCamera.screenToCamera( camera.x, camera.y );
+			float x = Math.max( 0, at.x ), y = Math.max( 0, at.y - (up ? 3 : 0) ), w = Math.min( PixelScene.uiCamera.width, at.x + chrome.width ) - x, h = up ? 17 : 14;
+			front.add( bin = new ColorBlock( w, h, BIN ) );
+			front.add( binOn = new ColorBlock( w, h, BIN_ON ) );
+			for (ColorBlock b : new ColorBlock[]{ bin, binOn }){
+				b.x = x;
+				b.y = y;
+			}
+			front.add( binWord = PixelScene.renderTextBlock( Messages.get( WndBag.class, "bin" ), 7 ) );
+			binWord.hardlight( RimPatch.BRIGHT );
+			binWord.setPos( x + (w - binWord.width()) / 2, y + (h - binWord.height()) / 2 );
+			PixelScene.align( binWord );
+			for (Gizmo g : new Gizmo[]{ bin, binOn, binWord }) g.camera = PixelScene.uiCamera;
+			binOn.visible = false;
+		}
+
+		//(the finger itself: the picture stays under the title as long as the finger is on the window, see lifted)
+		private boolean overBin(){
+			if (bin == null) return false;
+			PointF p = PixelScene.uiCamera.screenToCamera( (int) fingerAt.x, (int) fingerAt.y );
+			return p.x >= bin.x && p.x < bin.x + bin.width() && p.y < bin.y + bin.height() && (!up || p.y >= bin.y);
 		}
 
 		private void startDrag(){
@@ -1562,6 +2144,8 @@ public class WndBag extends WndTabbed {
 				//the equipment slot (his, or a body's) is not the item's size; hold the picture by its middle
 				grab.set( boxWidth() / 2f, boxHeight() / 2f );
 			}
+			turned = rotated;
+			if (touch) grab.set( boxWidth() / 2f, boxHeight() / 2f );
 
 			marker = new ColorBlock( 1, 1, FIT_COLOR );
 			marker.visible = false;
@@ -1587,7 +2171,10 @@ public class WndBag extends WndTabbed {
 			ghost.originToCenter();
 			ghost.angle = rotated ? 90 : 0;
 			ghost.camera = PixelScene.uiCamera;
-			Window front = gunWnd != null ? gunWnd : packWnd != null ? packWnd : chestWnd != null ? chestWnd : WndBag.this;
+			if (touch) Game.scene().addToFront( front = new Group() );
+			else front = gunWnd != null ? gunWnd : packWnd != null ? packWnd : chestWnd != null ? chestWnd : WndBag.this;
+			bin = binOn = null;
+			if (touch && mayDrop() && !(fromBox instanceof Counter)) placeBin();
 			front.add( ghost );
 			if (item instanceof Magazine){
 				count = RimPatch.label( front, "", 0, 0, RimPatch.BRIGHT );
@@ -1603,10 +2190,78 @@ public class WndBag extends WndTabbed {
 			forgetClosed();
 			Item item = slot.item();
 			if (item.gridW() == item.gridH()) return;
-			rotated = !rotated;
+			turn( turned = !(touch ? turned : rotated) );
+			placeGhost( fingerAt );
+		}
+
+		private void turn( boolean to ){
+			rotated = to;
 			ghost.angle = rotated ? 90 : 0;
 			grab.set( boxWidth() / 2f, boxHeight() / 2f );
-			placeGhost( lastScreen );
+		}
+
+		//(a phone) the picture is held over the finger, by its middle, so that it is seen; the lower the finger, the less, so that the lowest cells can be reached
+		private PointF lifted( PointF f ){
+			float z = camera.zoom, up = (boxHeight() / 2f + 17) * GameMath.gate( 0, ((Game.height - f.y) / z - 7) / 47f, 1 ) * z;
+			float y = f.y - up, top = camera.y + (TITLE_HEIGHT + 6) * z;
+			//(the finger is still on the window: the picture does not leave it)
+			if (y < top && f.y >= camera.y) y = Math.min( f.y, top );
+			return new PointF( f.x, y );
+		}
+
+		//held on one of the names over the right side: that is shown
+		private float onTab = 0;
+		private int lastTab = -1;
+
+		void overTabs(){
+			int t = tabAt( fingerAt );
+			if (t != lastTab || t == tab) onTab = 0;
+			lastTab = t;
+			if (t == -1 || t == tab || (onTab += Game.elapsed) < 0.3f) return;
+			tab = t;
+			showTab();
+			placeGhost( fingerAt );
+		}
+
+		//(a phone) the nearest free place within about a cell, as he holds it or else turned. rows, cols: of the cells there; box: null for his own grid
+		private boolean near( Item item, GridPane w, float x, float y ){
+			GridContainer box = w == null ? null : w.box();
+			int cols = box == null ? pack.cols( targetArea ) : box.packCols(), rows = box == null ? pack.rows( targetArea ) : box.packRows();
+			float cx = x + boxWidth() / 2f, cy = y + boxHeight() / 2f;
+			for (boolean turn : new boolean[]{ turned, !turned }){
+				if (turn != turned && item.gridW() == item.gridH()) break;
+				int iw = turn ? item.gridH() : item.gridW(), ih = turn ? item.gridW() : item.gridH();
+				float best = 1.05f * (slotWidth + SLOT_MARGIN);
+				int bx = -1, by = -1;
+				for (int j = 0; j < rows; j++) for (int i = 0; i < cols; i++){
+					float l = box == null ? cellLeft( targetArea, i ) : w.cellLeft( i, j ), t = box == null ? cellTop( targetArea, j ) : w.cellTop( j );
+					float d = (float) Math.hypot( l + spanWidth( iw ) / 2f - cx, t + spanHeight( ih ) / 2f - cy );
+					if (d >= best || !(box == null ? pack.fits( item, targetArea, i, j, turn ) : box.fitsInside( item, i, j, turn ))) continue;
+					best = d;
+					bx = i;
+					by = j;
+				}
+				if (bx == -1) continue;
+				if (turn != rotated) turn( turn );
+				targetX = bx;
+				targetY = by;
+				return true;
+			}
+			return false;
+		}
+
+		//(BagTouch.Card)
+		void drop( Item item, GridPane pane ){
+			com.shatteredpixel.shatteredpixeldungeon.items.InBox.keep();
+			if (!Dungeon.hero.hands() && item.isEquipped( Dungeon.hero )) return;
+			dropNow( item, item.isEquipped( Dungeon.hero ) );
+		}
+
+		private void dropNow( Item item, boolean worn ){
+			if (Dungeon.hero.ready || worn) item.execute( Dungeon.hero, Item.AC_DROP );
+			else if (item.mustKeep()) GLog.w( Messages.get( Item.class, "must_keep" ) );
+			else Dungeon.level.drop( item.detachAll( Dungeon.hero.belongings.backpack ), Dungeon.hero.pos ).sprite.drop( Dungeon.hero.pos );
+			rebuildPending = true;
 		}
 
 		boolean dragging(){
@@ -1634,7 +2289,10 @@ public class WndBag extends WndTabbed {
 		private int boxWidth(){ return spanWidth( cellsWide() ); }
 		private int boxHeight(){ return spanHeight( cellsHigh() ); }
 
-		private void placeGhost( PointF screen ){
+		private void placeGhost( PointF at ){
+			fingerAt.set( at );
+			if (touch && rotated != turned) turn( turned );
+			PointF screen = touch ? lifted( at ) : at;
 			lastScreen.set( screen );
 			Item item = slot.item();
 			boolean heroReady = Dungeon.hero.hands();
@@ -1645,7 +2303,16 @@ public class WndBag extends WndTabbed {
 			ghost.y = u.y - grab.y + (boxHeight() - ghost.height) / 2f;
 			PixelScene.align( ghost );
 			placeCount();
+			place( item, screen, heroReady );
+			//(turned to go in: seen so)
+			if (touch){
+				ghost.x = u.x - grab.x + (boxWidth() - ghost.width) / 2f;
+				ghost.y = u.y - grab.y + (boxHeight() - ghost.height) / 2f;
+				PixelScene.align( ghost );
+			}
+		}
 
+		private void place( Item item, PointF screen, boolean heroReady ){
 			marker.visible = carriedMarker.visible = false;
 			if (packMarker != null) packMarker.visible = false;
 			if (chestMarker != null) chestMarker.visible = false;
@@ -1665,10 +2332,19 @@ public class WndBag extends WndTabbed {
 				return;
 			}
 
-			//over the window of a gun: a part, a magazine or rounds go on it
 			if (gunWnd != null){
 				gunWnd.light( null, false );
 				gunWnd.lifted( -1 );
+			}
+			if (bin != null) binOn.visible = false;
+			if (overBin()){
+				to = DROP;
+				binOn.visible = ok = mayDrop();
+				return;
+			}
+
+			//over the window of a gun: a part, a magazine or rounds go on it
+			if (gunWnd != null){
 				if (from == PART){
 					if (gunWnd.over( gunWnd.camera.screenToCamera( (int)screen.x, (int)screen.y ) )) return;
 					gunWnd.lifted( partPlace );
@@ -1686,6 +2362,8 @@ public class WndBag extends WndTabbed {
 				}
 			}
 
+			if (touch && tabAt( fingerAt ) != -1) return;
+
 			//over a side window? They are in front, so they hide what is under them (the backpack's is frontmost).
 			for (WndPackView w : new WndPackView[]{ packWnd, chestWnd }){
 				if (w == null) continue;
@@ -1701,9 +2379,23 @@ public class WndBag extends WndTabbed {
 
 			//outside the windows
 			if (p.x < chrome.x || p.x >= chrome.x + chrome.width || p.y < chrome.y || p.y >= chrome.y + chrome.height){
+				//(a thumb: only to its sides. Pushed up or down past the edge it stays his: that was meant to scroll)
+				//(upright they are as wide as the screen: up onto the map, if he had it well in hand before)
+				if (up){
+					float top = camera.y;
+					for (Window w : new Window[]{ packWnd, chestWnd, gunWnd }) if (w != null && w.visible) top = Math.min( top, w.camera.y );
+					if (screen.y > top - 8 * camera.zoom) return;
+				} else if (touch){
+					if (p.x >= chrome.x && p.x < chrome.x + chrome.width) return;
+					for (WndPackView w : new WndPackView[]{ packWnd, chestWnd }) if (w != null && w.visible){
+						float x = local( w, screen ).x;
+						if (w.overWindow( new PointF( x, 5 ) )) return;
+					}
+				}
 				to = DROP;
-				ok = (heroReady || from != EQUIP && Dungeon.hero.canHandleMag()) && !(openChest instanceof Counter);
+				ok = mayDrop();
 				if (ok) ghost.alpha( 0.6f );
+				if (bin != null) binOn.visible = ok;
 				return;
 			}
 
@@ -1732,7 +2424,7 @@ public class WndBag extends WndTabbed {
 					to = EQUIP;
 					ok = heroReady && targetEquip.accepts( item ) && (from != EQUIP || gunsCanSwap());
 				}
-				showMarker( targetEquip.kind == EquipTarget.PACK ? carriedMarker : marker, targetEquip.slot.left(), targetEquip.slot.top(),
+				showMarker( targetEquip.slot.parent == carried ? carriedMarker : marker, targetEquip.slot.left(), targetEquip.slot.top(),
 						targetEquip.slot.width(), targetEquip.slot.height(), ok );
 				return;
 			}
@@ -1794,9 +2486,13 @@ public class WndBag extends WndTabbed {
 			} else if (!ok && planStack( item, null, targetArea, slotUnder( gridSlots, p ) )){
 				ok = true;
 				to = STACK;
+			} else if (!ok && touch && item != Dungeon.hero.belongings.pack && (from != EQUIP || heroReady) && slotUnder( gridSlots, p ) == null && near( item, null, boxX, boxY )){
+				ok = true;
 			} else if (!ok && planSwap( item, null, targetArea, slotUnder( gridSlots, p ) )){
 				ok = true;
 				to = SWAP;
+			} else if (!ok && touch && item != Dungeon.hero.belongings.pack && (from != EQUIP || heroReady) && near( item, null, boxX, boxY )){
+				ok = true;
 			}
 
 			//light up the cells it would take (clipped to the area)
@@ -1868,9 +2564,13 @@ public class WndBag extends WndTabbed {
 			} else if (!ok && planStack( item, box, -1, slotUnder( w.slots(), p ) )){
 				ok = true;
 				to = STACK;
+			} else if (!ok && touch && refusal == null && (from != EQUIP || heroReady) && slotUnder( w.slots(), p ) == null && near( item, w, boxX, boxY )){
+				ok = true;
 			} else if (!ok && planSwap( item, box, -1, slotUnder( w.slots(), p ) )){
 				ok = true;
 				to = SWAP;
+			} else if (!ok && touch && refusal == null && (from != EQUIP || heroReady) && near( item, w, boxX, boxY )){
+				ok = true;
 			}
 
 			int x0 = Math.max( 0, targetX ), y0 = Math.max( 0, targetY );
@@ -1922,11 +2622,22 @@ public class WndBag extends WndTabbed {
 		}
 
 		void released( PointerEvent event ){
+			if (touch){
+				if (event != finger) return;
+				finger = null;
+				if (slot == null && fingerY >= 0 && Math.abs( speed ) > 40){
+					if (scrolls != null) scrolls.runOn( speed * 0.25f );
+					else if (maxScroll() > 0) scrollTo( scroll + speed * 0.25f );
+				}
+			}
+			scrolls = null;
 			fingerY = -1;
 			if (dragging){
 				Item item = slot.item();
 				slot.alpha( 1f );
 				ghost.killAndErase();
+				if (touch && front != null) front.killAndErase();
+				front = null;
 				if (gunWnd != null) gunWnd.light( null, false );
 				marker.killAndErase();
 				carriedMarker.killAndErase();
@@ -1947,6 +2658,7 @@ public class WndBag extends WndTabbed {
 					ok = false;
 					refusal = Messages.get( Magazine.class, "calibre" );
 				}
+				if (item.gridW() != item.gridH()) WndGuide.once( "turn" );
 				if (!ok && refusal != null) GLog.w( refusal );
 				moving = true;
 				if (from == PART){
@@ -1955,10 +2667,7 @@ public class WndBag extends WndTabbed {
 					switch (to){
 						case DROP:
 							com.shatteredpixel.shatteredpixeldungeon.items.InBox.keep();
-							if (Dungeon.hero.ready || from == EQUIP) item.execute( Dungeon.hero, Item.AC_DROP );
-							else if (item.mustKeep()) GLog.w( Messages.get( Item.class, "must_keep" ) );
-							else Dungeon.level.drop( item.detachAll( Dungeon.hero.belongings.backpack ), Dungeon.hero.pos ).sprite.drop( Dungeon.hero.pos );
-							rebuildPending = true;
+							dropNow( item, from == EQUIP );
 							break;
 						case STACK:
 							stack( item );
@@ -2451,7 +3160,10 @@ public class WndBag extends WndTabbed {
 
 			GridContainer box = null; //null: into the hero's own grid
 			if (from != BAG || withHero( fromBox )){
-				if (openChest != null)                               box = openChest;
+				if (openChest != null) box = openChest;
+				//(a phone: into the one of the two that shows)
+				if (touch && tab == BagTouch.PACK && openPack != null && openPack != fromBox && openPack.findSpotInside( item, false )) box = openPack;
+				else
 				//(his pockets are full or too small: into the pack on him)
 				if (box instanceof LootChest && openPack != null && ((LootChest) box).packIs( openPack ) && (openPack.findSpotInside( item, false ) || !box.findSpotInside( item, false ))) box = openPack;
 				else if (from != BAG && openPack != null && withHero( openPack )) box = openPack;
@@ -2504,6 +3216,9 @@ public class WndBag extends WndTabbed {
 				else                   boxToBox( item, box, true );
 				return true;
 			}
+			com.shatteredpixel.shatteredpixeldungeon.items.gear.Pouch pouch = Dungeon.hero.belongings.pouch;
+			boolean safe = pouch != null && pouch != fromBox && item.takesCells() && pouch.refuses( item ) == null && pouch.findSpotInside( item, false );
+			if (safe && from != EQUIP && Belongings.dear( item )) return quickTo( item, pouch );
 			if (from == BAG && !withHero( fromBox )){
 				//picked up as SPD does it; a full pack leaves it where it was
 				int x = item.gridX, y = item.gridY;
@@ -2512,7 +3227,7 @@ public class WndBag extends WndTabbed {
 				if (item.collect( pack )) return true;
 				item.gridX = x; item.gridY = y; item.gridRotated = turned;
 				fromBox.contents().add( item );
-				return false;
+				return safe && quickTo( item, pouch );
 			}
 			int[] areas = { Belongings.Backpack.PACK, Belongings.Backpack.POCKETS };
 			if (from == GRID) areas = new int[]{ item.gridArea == Belongings.Backpack.PACK ? Belongings.Backpack.POCKETS : Belongings.Backpack.PACK };
@@ -2526,7 +3241,7 @@ public class WndBag extends WndTabbed {
 			//else into the pockets of the vest he wears
 			Vest vest = pocketVest();
 			if (vest != null && from != BAG && !(item instanceof com.shatteredpixel.shatteredpixeldungeon.items.gear.Plate) && vest.findSpotInside( item, false )) return quickTo( item, vest );
-			return false;
+			return safe && quickTo( item, pouch );
 		}
 
 		//the first free place in an area of the hero's grid, into targetArea, targetX, targetY and rotated
@@ -2759,6 +3474,16 @@ public class WndBag extends WndTabbed {
 	
 	@Override
 	public void onBackPressed() {
+		//(a second finger anywhere turns what the first one holds)
+		if (touch && dragging()){
+			rotateDrag();
+			return;
+		}
+		if (touch && (card != null || before != null)){
+			closeCard();
+			before = null;
+			return;
+		}
 		if (selector != null) {
 			selector.onSelect( null );
 		}

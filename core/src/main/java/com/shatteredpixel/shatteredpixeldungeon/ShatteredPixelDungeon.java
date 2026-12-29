@@ -151,6 +151,7 @@ public class ShatteredPixelDungeon extends Game {
 	}
 	
 	public void updateDisplaySize(){
+		PixelScene.turned();
 		platform.updateDisplaySize();
 	}
 
